@@ -1,0 +1,174 @@
+{
+  "metadata": {
+    "date": "2026-10-14T19:13:53",
+    "generator": "KiCad 10.0.6-10.0.6~ubuntu22.04.1",
+    "project": "oroc_v2",
+    "board_name": "oroc_v2"
+  },
+  "board": {
+    "has_outline": true,
+    "width": "105,5000 mm",
+    "height": "55,5000 mm",
+    "area": "5552,194 mm²",
+    "front_component_density": "10,98",
+    "back_component_density": "2,61",
+    "front_copper_area": "4601,962 mm²",
+    "back_copper_area": "4989,151 mm²",
+    "min_track_clearance": "0,1270 mm",
+    "min_track_width": "0,1850 mm",
+    "min_drill_diameter": "0,3000 mm",
+    "board_thickness": "1,6062 mm",
+    "front_footprint_area": "609,576 mm²",
+    "back_footprint_area": "144,887 mm²",
+    "front_footprint_density": "10,98",
+    "back_footprint_density": "2,61"
+  },
+  "pads": {
+    "through_hole": 29,
+    "smd": 369,
+    "connector": 6,
+    "npth": 12,
+    "castellated": 0,
+    "press_fit": 0
+  },
+  "vias": {
+    "through": 210,
+    "blind": 0,
+    "buried": 0,
+    "micro": 0
+  },
+  "components": {
+    "tht": {
+      "front": 19,
+      "back": 2,
+      "total": 21
+    },
+    "smd": {
+      "front": 75,
+      "back": 0,
+      "total": 75
+    },
+    "unspecified": {
+      "front": 1,
+      "back": 0,
+      "total": 1
+    },
+    "total": {
+      "front": 95,
+      "back": 2,
+      "total": 97
+    }
+  },
+  "drill_holes": [
+    {
+      "count": 206,
+      "shape": "Round",
+      "x_size": "0,3000 mm",
+      "y_size": "0,3000 mm",
+      "plated": true,
+      "source": "Via",
+      "start_layer": "F.Cu",
+      "stop_layer": "B.Cu"
+    },
+    {
+      "count": 21,
+      "shape": "Round",
+      "x_size": "1,0000 mm",
+      "y_size": "1,0000 mm",
+      "plated": true,
+      "source": "Pad",
+      "start_layer": "F.Cu",
+      "stop_layer": "B.Cu"
+    },
+    {
+      "count": 4,
+      "shape": "Round",
+      "x_size": "2,0000 mm",
+      "y_size": "2,0000 mm",
+      "plated": true,
+      "source": "Pad",
+      "start_layer": "F.Cu",
+      "stop_layer": "B.Cu"
+    },
+    {
+      "count": 4,
+      "shape": "Round",
+      "x_size": "2,3749 mm",
+      "y_size": "2,3749 mm",
+      "plated": false,
+      "source": "Pad",
+      "start_layer": "F.Cu",
+      "stop_layer": "B.Cu"
+    },
+    {
+      "count": 4,
+      "shape": "Round",
+      "x_size": "0,4000 mm",
+      "y_size": "0,4000 mm",
+      "plated": true,
+      "source": "Via",
+      "start_layer": "F.Cu",
+      "stop_layer": "B.Cu"
+    },
+    {
+      "count": 3,
+      "shape": "Round",
+      "x_size": "0,9906 mm",
+      "y_size": "0,9906 mm",
+      "plated": false,
+      "source": "Pad",
+      "start_layer": "F.Cu",
+      "stop_layer": "B.Cu"
+    },
+    {
+      "count": 2,
+      "shape": "Round",
+      "x_size": "0,6000 mm",
+      "y_size": "0,6000 mm",
+      "plated": false,
+      "source": "Pad",
+      "start_layer": "F.Cu",
+      "stop_layer": "B.Cu"
+    },
+    {
+      "count": 2,
+      "shape": "Slot",
+      "x_size": "0,8000 mm",
+      "y_size": "1,5000 mm",
+      "plated": true,
+      "source": "Pad",
+      "start_layer": "F.Cu",
+      "stop_layer": "B.Cu"
+    },
+    {
+      "count": 2,
+      "shape": "Slot",
+      "x_size": "0,8000 mm",
+      "y_size": "1,2000 mm",
+      "plated": true,
+      "source": "Pad",
+      "start_layer": "F.Cu",
+      "stop_layer": "B.Cu"
+    },
+    {
+      "count": 2,
+      "shape": "Round",
+      "x_size": "0,7500 mm",
+      "y_size": "0,7500 mm",
+      "plated": false,
+      "source": "Pad",
+      "start_layer": "F.Cu",
+      "stop_layer": "B.Cu"
+    },
+    {
+      "count": 1,
+      "shape": "Round",
+      "x_size": "1,5000 mm",
+      "y_size": "1,5000 mm",
+      "plated": false,
+      "source": "Pad",
+      "start_layer": "F.Cu",
+      "stop_layer": "B.Cu"
+    }
+  ]
+}

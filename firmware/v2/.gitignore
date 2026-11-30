@@ -1,0 +1,8 @@
+build/
+*.o
+*.out
+*.hex
+*.map
+*.log
+__pycache__/
+*.pyc

@@ -1,0 +1,11 @@
+/build/
+*.o
+*.elf
+*.map
+*.hex
+*.s37
+*.bin
+__pycache__/
+*.pyc
+
+

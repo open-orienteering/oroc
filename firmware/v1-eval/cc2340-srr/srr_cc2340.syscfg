@@ -1,0 +1,59 @@
+// @cliArgs --board /ti/boards/LP_EM_CC2340R5 --rtos nortos
+/*
+ *  srr_cc2340.syscfg — CC2340R5 (RF-star RF-BM-2340B1 module, U3) SRR radio.
+ *
+ *  Uses TI's "Proprietary 250 kbps MSK" PHY, which TI documents as the
+ *  CC2500-legacy-interop PHY (same sync word format, optional CC2500
+ *  compatible whitening). SRR specifics:
+ *    - sync word  0xD391D391 (CC2500 default SYNC1/SYNC0 0xD3/0x91, 32-bit)
+ *    - whitening  off        (CC2500 PKTCTRL0.WHITE_DATA = 0 in SRR dongles)
+ *    - 8-bit length field    (CC2500 variable-length mode)
+ *    - CRC-16 poly 0x8005 init 0xFFFF over [len][payload]   (PHY default)
+ *
+ *  The board file LP_EM_CC2340R5 is used only for the RF design (48 MHz
+ *  crystal, same reference design as the RF-BM-2340B1). No LED/UART pins
+ *  are claimed because U3's DIO14/DIO15 are shared with the nRF UART on
+ *  oroc_v1. Console output goes over SEGGER RTT.
+ */
+
+/* ======== RCL ======== */
+const RCL = scripting.addModule("/ti/drivers/RCL");
+
+/* ======== Kernel Configuration ======== */
+system.getScript("kernel_config_release.syscfg.js");
+
+/* ======== Radio Configuration ======== */
+const commonRf    = system.getScript("/ti/prop_rf/prop_rf_common.js");
+const boardName   = commonRf.getDeviceOrLaunchPadName(true);
+const phyFilePath = "/ti/prop_rf/rf_config/" + boardName + "_rf_defaults.js";
+
+/* defaultPropPhyList[0] is "msk_250_kbps" on LP_EM_CC2340R5 */
+const defaultPhy  = system.getScript(phyFilePath).defaultPropPhyList[0];
+
+const customStack = scripting.addModule("/ti/devices/radioconfig/custom");
+const phyInst     = commonRf.addPropPhy(customStack, defaultPhy);
+
+phyInst.$name            = "RF_SRR_MSK250";
+phyInst.syncWord         = 0xD391D391;
+phyInst.whitening        = "Disabled";      /* Disabled */
+phyInst.packetLengthSize = "Variable, 8-bit length field";      /* Variable, 8-bit length field */
+phyInst.frequency        = 2471.49;  /* blue; the app re-programs rfFrequency per command */
+phyInst.txPower          = "5";
+phyInst.codeExportConfig.symGenMethod   = "Custom";
+phyInst.codeExportConfig.cmdList_prop   = ["cmdGenericRx", "cmdGenericTx"];
+phyInst.codeExportConfig.cmdGenericRx   = "rxCmd";
+phyInst.codeExportConfig.cmdGenericTx   = "txCmd";
+
+/* ======== RF Design ======== */
+var rfDesign = scripting.addModule("ti/devices/radioconfig/rfdesign");
+const rfDesignSettings = system.getScript("/ti/common/lprf_rf_design_settings.js").rfDesignSettings;
+for (var setting in rfDesignSettings) {
+    rfDesign[setting] = rfDesignSettings[setting];
+}
+
+/* ======== Device (CCFG) ======== */
+var device = scripting.addModule("ti/devices/CCFG");
+const ccfgSettings = system.getScript("/ti/common/lprf_ccfg_settings.js").ccfgSettings;
+for (var setting in ccfgSettings) {
+    device[setting] = ccfgSettings[setting];
+}

@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "oroc_v2")(type "KiCad")(uri "${KIPRJMOD}/oroc_v2.kicad_sym")(options "")(descr "oroc_v2 project symbols"))
+)

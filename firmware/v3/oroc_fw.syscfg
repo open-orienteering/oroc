@@ -1,0 +1,147 @@
+// @cliArgs --board /ti/boards/LP_EM_CC2340R5 --rtos freertos
+/*
+ *  oroc_fw.syscfg — oroc_v3 board firmware (RF-BM-2340B1 / CC2340R5 + A7683E + P25Q16H).
+ *
+ *  The LP_EM_CC2340R5 board file is used only for the RF design (48 MHz XO,
+ *  same reference as the RF-star module). Peripheral pins match oroc_v3
+ *  docs/v3-pinmap.md — LaunchPad LED/UART hardware is NOT claimed.
+ *
+ *  PHY: TI "Proprietary 250 kbps MSK" (CC2500 legacy interop) for SRR.
+ *  CCFG: ROM serial bootloader enabled, serialIoCfgIndex 2 (RX=DIO22, TX=DIO20),
+ *  backdoor pin DIO23 active low (matches CH340K auto-reset on USB-C).
+ */
+
+/* ======== RCL ======== */
+const RCL = scripting.addModule("/ti/drivers/RCL");
+
+/* ======== Kernel (FreeRTOS) ======== */
+system.getScript("kernel_config_release.syscfg.js");
+system.modules["/freertos/FreeRTOS"].$static.heapSize = 0x5000;
+
+/* ======== GPIO (oroc_v3 board-specific) ======== */
+const GPIO = scripting.addModule("/ti/drivers/GPIO");
+
+function addGpioIn(name, dio, pull) {
+    const g = GPIO.addInstance();
+    g.$name = name;
+    g.mode = "Input";
+    g.pull = pull || "None";
+    g.gpioPin.$assign = dio;
+    return g;
+}
+function addGpioOut(name, dio, initHigh) {
+    const g = GPIO.addInstance();
+    g.$name = name;
+    g.mode = "Output";
+    g.outputStrength = "High";
+    g.initialOutputState = initHigh ? "High" : "Low";
+    g.gpioPin.$assign = dio;
+    return g;
+}
+
+addGpioIn("CONFIG_GPIO_HALL", "DIO11", "None");           /* DRV5032FA push-pull */
+addGpioIn("CONFIG_GPIO_ACCEL_INT1", "DIO1", "Pull Up");
+addGpioIn("CONFIG_GPIO_ACCEL_INT2", "DIO2", "Pull Up");
+addGpioIn("CONFIG_GPIO_VBUS_DET", "DIO10", "None");
+addGpioIn("CONFIG_GPIO_MODEM_STATUS", "DIO9", "None");    /* active-low Q10 open-collector (R37 100k PU) */
+addGpioOut("CONFIG_GPIO_MODEM_EN", "DIO15", false);       /* Q11/Q12 high-side VBAT_MODEM load switch */
+addGpioOut("CONFIG_GPIO_MODEM_PWRKEY", "DIO18", false);
+addGpioOut("CONFIG_GPIO_MODEM_DTR", "DIO24", false);
+addGpioOut("CONFIG_GPIO_FLASH_CS", "DIO6", true);         /* P25Q16H CS# (R29 100k PU) */
+/* Buzzer is PWM on DIO14 (CONFIG_PWM_BUZZER); no GPIO claim. */
+
+/* ======== UART2 (USB console / bootloader pins by default) ======== */
+const UART2 = scripting.addModule("/ti/drivers/UART2");
+const uart = UART2.addInstance();
+uart.$name = "CONFIG_UART_CONSOLE";
+uart.baudRates = [115200];
+uart.rxRingBufferSize = 256;
+uart.txRingBufferSize = 64;
+uart.uart.txPin.$assign = "DIO20";   /* CC_USB_TX -> CH340K RXD */
+uart.uart.rxPin.$assign = "DIO22";   /* CC_USB_RX <- CH340K TXD (R12 = 1k) */
+/* Modem uses DIO12 (RX) / DIO13 (TX) via runtime pin remux in uart_mux.c */
+
+/* ======== SPI0 (P25Q16H 2 MB OTA staging flash; avoids ROM bootloader SPI pins) ======== */
+const SPI = scripting.addModule("/ti/drivers/SPI");
+const spi = SPI.addInstance();
+spi.$name = "CONFIG_SPI_FLASH";
+spi.mode = "Three Pin";              /* software CS on CONFIG_GPIO_FLASH_CS (DIO6) */
+spi.spi.$assign = "SPI0";
+spi.spi.sclkPin.$assign = "DIO8";
+spi.spi.picoPin.$assign = "DIO19";
+spi.spi.pociPin.$assign = "DIO21";
+
+/* ======== I2C0 (LIS2DH12TR) ======== */
+const I2C = scripting.addModule("/ti/drivers/I2C");
+const i2c = I2C.addInstance();
+i2c.$name = "CONFIG_I2C_0";
+i2c.maxBitRate = 400;
+i2c.i2c.sdaPin.$assign = "DIO0";
+i2c.i2c.sclPin.$assign = "DIO25";
+
+/* ======== ADC (VBAT divider on DIO5 / ADC A2) ======== */
+const ADC = scripting.addModule("/ti/drivers/ADC");
+const adc = ADC.addInstance();
+adc.$name = "CONFIG_ADC_VBAT";
+adc.adcChannel.adc.adcPin.$assign = "DIO5";
+adc.adcClockDivider = "ADCLPF3_CLKDIV_48";
+adc.adcSampleTime = 1023;
+
+/* ======== PWM (buzzer on DIO14 via LGPT3 ch2) ======== */
+const PWM = scripting.addModule("/ti/drivers/PWM");
+const pwm = PWM.addInstance();
+pwm.$name = "CONFIG_PWM_BUZZER";
+pwm.timerObject.channel2Connection = "Pin";
+pwm.timerObject.timer.$assign = "LGPT3";
+pwm.timerObject.timer.ch2Pin.$assign = "DIO14";
+scripting.suppress("@@@.+?@@@", pwm.timerObject.timer, "ch2Pin");
+
+/* ======== NVS (config near end of 512 KiB flash) ======== */
+const NVS = scripting.addModule("/ti/drivers/NVS");
+const nvs = NVS.addInstance();
+nvs.$name = "CONFIG_NVS_CFG";
+nvs.internalFlash.regionBase = 0x7E000;
+nvs.internalFlash.regionSize = 0x1000;
+
+var rfDesign = scripting.addModule("ti/devices/radioconfig/rfdesign");
+const rfDesignSettings = system.getScript("/ti/common/lprf_rf_design_settings.js").rfDesignSettings;
+for (var setting in rfDesignSettings) {
+    rfDesign[setting] = rfDesignSettings[setting];
+}
+
+/* ======== BLE (peripheral: console-over-BLE "terminal") ======== */
+const ble = scripting.addModule("/ti/ble/ble");
+ble.deviceRole        = "PERIPHERAL_CFG";
+ble.basicBLE          = true;
+ble.maxConnNum        = 1;
+ble.deviceName        = "oroc";
+ble.numOfAdvSets      = 1;
+ble.bondPairing       = "GAPBOND_PAIRING_MODE_NO_PAIRING";
+ble.persistentStorage = false;
+ble.bondManager       = false;
+ble.addressMode       = "ADDRMODE_PUBLIC";
+ble.maxPDUNum         = 4;
+ble.advSet1.advData1.GAP_ADTYPE_FLAGS          = true;
+ble.advSet1.advData1.advertisingFlags          = ["GAP_ADTYPE_FLAGS_BREDR_NOT_SUPPORTED", "GAP_ADTYPE_FLAGS_GENERAL"];
+ble.advSet1.advData1.GAP_ADTYPE_128BIT_MORE    = true;
+ble.advSet1.advData1.numOfUUIDs128More         = 1;
+ble.advSet1.advData1.UUID0128More              = system.utils.bigInt("00000000000000B000405104C0C000F0", 16);
+ble.advSet1.scanRes1.GAP_ADTYPE_LOCAL_NAME_COMPLETE = true;
+ble.advSet1.advParam1.primIntMin = 200;
+ble.advSet1.advParam1.primIntMax = 300;
+const RNG = scripting.addModule("/ti/drivers/RNG");
+RNG.rngReturnBehavior = "RNG_RETURN_BEHAVIOR_BLOCKING";
+
+/* ======== Device (CCFG) — ROM serial bootloader for USB programming ======== */
+var device = scripting.addModule("ti/devices/CCFG");
+const ccfgSettings = system.getScript("/ti/common/lprf_ccfg_settings.js").ccfgSettings;
+for (var setting in ccfgSettings) {
+    device[setting] = ccfgSettings[setting];
+}
+device.srcClkLF          = "LF RCOSC";
+device.bldrSetting       = "Default FCFG bootloader, with CCFG settings";
+device.bldrEnabled       = true;
+device.serialIoCfgIndex  = 2;      /* RX=DIO22, TX=DIO20 (ROM table index 2) */
+device.pinTriggerEnabled = true;
+device.pinTriggerDio     = 23;     /* ccFLASH / bootloader backdoor */
+device.pinTriggerLevel   = "LOW";

@@ -1,0 +1,155 @@
+// @cliArgs --board /ti/boards/LP_EM_CC2340R5 --rtos freertos
+/*
+ *  oroc_fw.syscfg — oroc_v2 board firmware (RF-BM-2340B1 / CC2340R5).
+ *
+ *  The LP_EM_CC2340R5 board file is used only for the RF design (48 MHz XO,
+ *  same reference as the RF-star module). Peripheral pins match oroc_v2
+ *  docs/v2-pinmap.md — LaunchPad LED/UART hardware is NOT claimed.
+ *
+ *  PHY: TI "Proprietary 250 kbps MSK" (CC2500 legacy interop) for SRR.
+ *  CCFG: ROM serial bootloader enabled, serialIoCfgIndex 2 (RX=DIO22, TX=DIO20),
+ *  backdoor pin DIO23 active low (matches CP2102N auto-reset on USB).
+ */
+
+/* ======== RCL ======== */
+const RCL = scripting.addModule("/ti/drivers/RCL");
+
+/* ======== Kernel (FreeRTOS) ======== */
+system.getScript("kernel_config_release.syscfg.js");
+/* Two app tasks + TCBs/queues need >8 KiB; default CC2340R5 heap is 0x2000. */
+system.modules["/freertos/FreeRTOS"].$static.heapSize = 0x5200;
+
+/* ======== GPIO (board-specific) ======== */
+const GPIO = scripting.addModule("/ti/drivers/GPIO");
+
+function addGpioIn(name, dio, pull) {
+    const g = GPIO.addInstance();
+    g.$name = name;
+    g.mode = "Input";
+    g.pull = pull || "None";
+    g.gpioPin.$assign = dio;
+    return g;
+}
+function addGpioOut(name, dio, initHigh) {
+    const g = GPIO.addInstance();
+    g.$name = name;
+    g.mode = "Output";
+    g.outputStrength = "High";
+    g.initialOutputState = initHigh ? "High" : "Low";
+    g.gpioPin.$assign = dio;
+    return g;
+}
+
+addGpioIn("CONFIG_GPIO_HALL", "DIO11", "None");       /* DRV5032 push-pull */
+addGpioIn("CONFIG_GPIO_ACCEL_INT1", "DIO1", "Pull Up");
+addGpioIn("CONFIG_GPIO_ACCEL_INT2", "DIO2", "Pull Up");
+addGpioIn("CONFIG_GPIO_VBUS_DET", "DIO10", "None");
+addGpioIn("CONFIG_GPIO_USB_SEL", "DIO9", "Pull Down");
+addGpioIn("CONFIG_GPIO_MODEM_STATUS", "DIO19", "None");
+addGpioOut("CONFIG_GPIO_MODEM_PWRKEY", "DIO18", false);
+addGpioOut("CONFIG_GPIO_MODEM_DTR", "DIO24", false);
+/* Buzzer is PWM on DIO14 (CONFIG_PWM_BUZZER); no GPIO claim. */
+
+/* ======== UART2 (USB console / bootloader pins by default) ======== */
+const UART2 = scripting.addModule("/ti/drivers/UART2");
+const uart = UART2.addInstance();
+uart.$name = "CONFIG_UART_CONSOLE";
+uart.baudRates = [115200];
+uart.rxRingBufferSize = 256;         /* modem responses (AT+CBANDCFG? ~150 B) must not overflow between reads */
+uart.txRingBufferSize = 64;
+uart.uart.txPin.$assign = "DIO20";   /* CC_USB_TX → CP2102N RXD */
+uart.uart.rxPin.$assign = "DIO22";   /* CC_USB_RX ← CP2102N TXD */
+/* Modem uses DIO12/13 (and RTS/CTS DIO8/21) via runtime pin remux in uart_mux.c */
+
+/* ======== I2C0 (LIS2DE12) ======== */
+const I2C = scripting.addModule("/ti/drivers/I2C");
+const i2c = I2C.addInstance();
+i2c.$name = "CONFIG_I2C_0";
+i2c.maxBitRate = 400;
+i2c.i2c.sdaPin.$assign = "DIO0";
+i2c.i2c.sclPin.$assign = "DIO25";
+
+/* ======== ADC (VBAT divider on DIO5 / ADC A2) ======== */
+const ADC = scripting.addModule("/ti/drivers/ADC");
+const adc = ADC.addInstance();
+adc.$name = "CONFIG_ADC_VBAT";
+adc.adcChannel.adc.adcPin.$assign = "DIO5";
+/* 10M/4.7M divider = 3.2 MΩ source: the default 16 cycles @ 6 MHz (2.7 µs)
+ * reads ~25 % low. 1023 cycles @ 1 MHz ≈ 1 ms settles it fully. */
+adc.adcClockDivider = "ADCLPF3_CLKDIV_48";
+adc.adcSampleTime = 1023;
+
+/* ======== PWM (buzzer on DIO14 via LGPT3 ch2 — same as LP_EM_CC2340R5 LED) ======== */
+const PWM = scripting.addModule("/ti/drivers/PWM");
+const pwm = PWM.addInstance();
+pwm.$name = "CONFIG_PWM_BUZZER";
+pwm.timerObject.channel2Connection = "Pin";
+pwm.timerObject.timer.$assign = "LGPT3";
+pwm.timerObject.timer.ch2Pin.$assign = "DIO14";
+scripting.suppress("@@@.+?@@@", pwm.timerObject.timer, "ch2Pin");
+
+/* ======== NVS (config near end of 512 KiB flash) ======== */
+const NVS = scripting.addModule("/ti/drivers/NVS");
+const nvs = NVS.addInstance();
+nvs.$name = "CONFIG_NVS_CFG";
+nvs.internalFlash.regionBase = 0x7E000;
+nvs.internalFlash.regionSize = 0x1000;
+
+/*
+ * SRR proprietary PHY (MSK 250 kbit/s): NOT configured here any more. SysConfig
+ * refuses a second "stack" next to the BLE module, so the generated tables were
+ * frozen into app/rf/rf_srr_config.{c,h} (symbols prefixed SRR_/srr) from the
+ * pre-BLE configuration: syncWord 0xD391D391, no whitening, 8-bit variable
+ * length, 2471.49 MHz (blue), 5 dBm. The app reprograms rfFrequency per channel.
+ */
+var rfDesign = scripting.addModule("ti/devices/radioconfig/rfdesign");
+const rfDesignSettings = system.getScript("/ti/common/lprf_rf_design_settings.js").rfDesignSettings;
+for (var setting in rfDesignSettings) {
+    rfDesign[setting] = rfDesignSettings[setting];
+}
+
+/* ======== Device (CCFG) — ROM serial bootloader for USB programming ======== */
+/* ======== BLE (peripheral: console-over-BLE "terminal") ======== */
+const ble = scripting.addModule("/ti/ble/ble");
+ble.deviceRole        = "PERIPHERAL_CFG";
+ble.basicBLE          = true;
+ble.maxConnNum        = 1;
+ble.deviceName        = "oroc";
+ble.numOfAdvSets      = 1;
+ble.bondPairing       = "GAPBOND_PAIRING_MODE_NO_PAIRING";
+ble.persistentStorage = false;
+ble.bondManager       = false;               /* no bonds -> no osal_snv / nvocmp pages */
+ble.addressMode       = "ADDRMODE_PUBLIC";   /* fixed address, no RPA timers */
+ble.maxPDUNum         = 4;                   /* HCI PDU pool: RAM is the constraint */
+/* advData: flags + the Data Stream service UUID (F000C0C0-0451-4000-B000-000000000000) */
+ble.advSet1.advData1.GAP_ADTYPE_FLAGS          = true;
+ble.advSet1.advData1.advertisingFlags          = ["GAP_ADTYPE_FLAGS_BREDR_NOT_SUPPORTED", "GAP_ADTYPE_FLAGS_GENERAL"];
+ble.advSet1.advData1.GAP_ADTYPE_128BIT_MORE    = true;
+ble.advSet1.advData1.numOfUUIDs128More         = 1;
+ble.advSet1.advData1.UUID0128More              = system.utils.bigInt("00000000000000B000405104C0C000F0", 16);
+/* scanRsp: complete local name */
+ble.advSet1.scanRes1.GAP_ADTYPE_LOCAL_NAME_COMPLETE = true;
+ble.advSet1.advParam1.primIntMin = 200;  /* ms; slow-ish: this is a config channel, not a beacon */
+ble.advSet1.advParam1.primIntMax = 300;
+const RNG = scripting.addModule("/ti/drivers/RNG");
+RNG.rngReturnBehavior = "RNG_RETURN_BEHAVIOR_BLOCKING";
+
+var device = scripting.addModule("ti/devices/CCFG");
+const ccfgSettings = system.getScript("/ti/common/lprf_ccfg_settings.js").ccfgSettings;
+for (var setting in ccfgSettings) {
+    device[setting] = ccfgSettings[setting];
+}
+/*
+ * RF-BM-2340B1 has NO 32.768 kHz crystal (module datasheet §4): the LF clock
+ * must be the internal RC oscillator. With the SDK default (LF XOSC) the LFXT
+ * never starts; timers still run, but the BLE controller livelocks in its
+ * sleep-timer sync as soon as a connection is established. The BLE module
+ * picks this up (-DSRC_CLK_IS_LFOSC=1, extra PPM budget) automatically.
+ */
+device.srcClkLF          = "LF RCOSC";
+device.bldrSetting       = "Default FCFG bootloader, with CCFG settings";
+device.bldrEnabled       = true;
+device.serialIoCfgIndex  = 2;      /* RX=DIO22, TX=DIO20 (ROM table index 2) */
+device.pinTriggerEnabled = true;
+device.pinTriggerDio     = 23;     /* ccFLASH / bootloader backdoor */
+device.pinTriggerLevel   = "LOW";

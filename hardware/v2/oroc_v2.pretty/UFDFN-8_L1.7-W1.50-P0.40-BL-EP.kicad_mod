@@ -1,0 +1,222 @@
+(footprint "UFDFN-8_L1.7-W1.50-P0.40-BL-EP"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at 0 -4.75 0)
+		(layer "F.SilkS")
+		(uuid "718452ef-19f5-4182-bb7f-d33fcb78ddaf")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "UFDFN-8_L1.7-W1.50-P0.40-BL-EP"
+		(at 0 4.75 0)
+		(layer "F.Fab")
+		(uuid "6b9d3006-13bd-4925-8e35-1da25c3f3906")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "cf33350a-a81a-421a-ac91-33c6b4e046de")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "212ecd41-85d8-4913-b950-5c51d6a27651")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(attr smd)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -0.89 -0.76)
+		(end -0.85 -0.76)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "a4738d38-bfb0-474c-8b55-ced709a11438")
+	)
+	(fp_line
+		(start -0.89 0.76)
+		(end -0.89 -0.76)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "27527fb6-9afc-4725-bd12-d5ea5fa22028")
+	)
+	(fp_line
+		(start -0.85 0.76)
+		(end -0.89 0.76)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "58f5b624-6386-44c9-b090-8694709dfda0")
+	)
+	(fp_line
+		(start 0.85 -0.75)
+		(end 0.88 -0.75)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "724fdc64-1a5d-43e3-aed6-8b3da0452ee8")
+	)
+	(fp_line
+		(start 0.88 -0.75)
+		(end 0.88 0.76)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "a98a068a-b3a7-477a-8241-054b944115f1")
+	)
+	(fp_line
+		(start 0.88 0.76)
+		(end 0.85 0.76)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "3d4da8ca-7184-4653-bcc7-326cf86cbdf3")
+	)
+	(fp_circle
+		(center -0.97 1.01)
+		(end -0.9 1.01)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "5785fae9-a893-44eb-8d95-631cb6826a0d")
+	)
+	(fp_circle
+		(center -0.85 0.75)
+		(end -0.82 0.75)
+		(stroke
+			(width 0.06)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "53694e4b-fa0e-4b59-a571-d09073b5d128")
+	)
+	(fp_circle
+		(center -0.6 1.09)
+		(end -0.55 1.09)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "Cmts.User")
+		(uuid "2f220cd2-b12f-43cd-9c42-cf5b85e0a3a6")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(uuid "bc02738e-677d-4af8-9445-01ee03aeae7b")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(pad "1" smd rect
+		(at -0.6 0.75)
+		(size 0.2 0.6)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "07356a79-fab0-4a8d-8db4-520512880aab")
+	)
+	(pad "2" smd rect
+		(at -0.2 0.75)
+		(size 0.2 0.6)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "fafff2f4-f50c-40f1-9502-f66ca65771d2")
+	)
+	(pad "3" smd rect
+		(at 0.2 0.75)
+		(size 0.2 0.6)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "5f8597e6-1edb-47ff-9fdd-412608413ede")
+	)
+	(pad "4" smd rect
+		(at 0.6 0.75)
+		(size 0.2 0.6)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "aeea68c0-1c77-461c-8953-15a69cb56fc9")
+	)
+	(pad "5" smd rect
+		(at 0.6 -0.75)
+		(size 0.2 0.6)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "ee750aa6-08c4-4ba0-8842-a8e402c168d2")
+	)
+	(pad "6" smd rect
+		(at 0.2 -0.75)
+		(size 0.2 0.6)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "2c706994-bbd6-48b3-a406-fdf4ac86bba9")
+	)
+	(pad "7" smd rect
+		(at -0.2 -0.75)
+		(size 0.2 0.6)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "c80e2927-78b5-4ba9-b0f1-a8cfae3d228e")
+	)
+	(pad "8" smd rect
+		(at -0.6 -0.75)
+		(size 0.2 0.6)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "5e6f9ee0-d71b-4bc4-9ff9-f9c7f877ef8c")
+	)
+	(pad "9" smd rect
+		(at 0 0)
+		(size 1 0.4)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "ee11a38f-14b2-457a-808b-4ddbdce7c8d1")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/oroc_v2.3dshapes/UFDFN-8_L1.7-W1.50-P0.40-BL-EP.wrl"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

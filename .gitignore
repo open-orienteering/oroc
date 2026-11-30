@@ -1,0 +1,39 @@
+# KiCad generated caches, locks, and backups
+*-backups/
+*_backup*
+*.lck
+~*.lck
+fp-info-cache
+*.kicad_prl
+*.bak
+*-cache.lib
+*.3dshapes/
+
+# Autorouter binaries and intermediate routing files
+tools/pcbgen/bin/
+tools/pcbgen/routes/logs/
+tools/pcbgen/routes/*.log
+tools/pcbgen/routes/*.ses
+tools/pcbgen/routes/*.dsn
+
+# Firmware build outputs
+build/
+*.bin
+*.elf
+*.hex
+*.out
+*.map
+*.o
+*.d
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+*.swp
