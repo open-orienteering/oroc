@@ -14,8 +14,8 @@
 #define OROC_UART_MODEM_TX_DIO   13u   /* CC UART0 TX -> 4.7k/5.1k divider -> A7683E RXD */
 #define OROC_UART_MODEM_RX_DIO   12u   /* CC UART0 RX <- Q9 MMBT3904 <- A7683E TXD */
 
-/* LIS2DH12TR (pin/register compatible with LIS2DE12, SA0=GND -> 0x18). */
-#define OROC_I2C_ADDR_LIS2DE12   0x18u
+/* LIS2DH12TR (pin/register compatible with LIS2DE12, SA0=+3.3V -> 0x19). */
+#define OROC_I2C_ADDR_LIS2DE12   0x19u
 #define OROC_LIS2DE12_WHO_AM_I   0x33u
 
 /* P25Q16H 2 MB SPI NOR flash (JEDEC ID: 0x85 0x60 0x15). */

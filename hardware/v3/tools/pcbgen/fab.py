@@ -1,12 +1,13 @@
 """Fabrication outputs for JLCPCB (board + SMT assembly) into fab/.
 
-    fab/gerbers/*.gbr, *.drl, *.gbrjob   plot of all fab layers + Excellon drill (PTH+NPTH) + drill map
-    fab/oroc_v2-gerbers.zip              the above, zipped for upload
-    fab/oroc_v2-cpl.csv                  JLC pick-and-place (Designator, Mid X, Mid Y, Layer, Rotation)
-    fab/oroc_v2-bom.csv                  JLC BOM (Comment, Designator, Footprint, LCSC Part #) from the schematic
+    fab/gerbers/*.g*, -PTH.drl, -NPTH.drl  plot of all fab layers + Excellon drill, plated and non-plated holes in
+                                         separate files (JLCPCB's KiCad guide); the .gbrjob stays out of the zip
+    fab/oroc_v3-gerbers.zip              the above, zipped for upload
+    fab/oroc_v3-cpl.csv                  JLC pick-and-place (Designator, Mid X, Mid Y, Layer, Rotation)
+    fab/oroc_v3-bom.csv                  JLC BOM (Comment, Designator, Footprint, LCSC Part #) from the schematic
     fab/reports/                         drc.json / stats.json (written by checks.py)
 
-Everything is derived from the generated board/schematic; run after `generate.py --check` passes.
+Everything is derived from the generated board/schematic; run as `generate.py --route --check --fab`.
 
 CPL rotation: JLC's zero orientation for a part is its EasyEDA/LCSC footprint, which for the
 KiCad-library packages differs from KiCad's zero (SOT-23 is upside down, TSSOP/SOT-23-6/LGA
@@ -25,6 +26,7 @@ import csv
 import io
 import math
 import os
+import re
 import sys
 import zipfile
 
@@ -49,13 +51,15 @@ JLC_ROTATION = {
     'Inductor_SMD:L_1008_2520Metric': 0,
     'Resistor_SMD:R_0402_1005Metric': 0,
     'Resistor_SMD:R_0603_1608Metric': 0,
+    'Resistor_SMD:R_1206_3216Metric': 0,
     'Capacitor_SMD:C_0402_1005Metric': 0,
     'Capacitor_SMD:C_0603_1608Metric': 0,
     'Capacitor_SMD:C_0805_2012Metric': 0,
     'Capacitor_SMD:C_1206_3216Metric': 0,
     'Capacitor_SMD:C_1210_3225Metric': 0,
     'Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical': 270,
-    'oroc_v3:U.FL_KH-IPEX-K501-29': 0,
+    # EasyEDA C411563 numbers rear GND=1 and RF SIG=4 (at y=-1.5); our KiCad footprint has SIG=1 at y=+1.5.
+    'oroc_v3:U.FL_KH-IPEX-K501-29': 180,
 }
 EASYEDA_LIB = 'oroc_v3:'
 
@@ -97,8 +101,9 @@ def gerbers():
     kicad_cli('pcb', 'export', 'gerbers', '-o', GERBER_DIR + '/', '-l', ','.join(GERBER_LAYERS),
               '--subtract-soldermask', '--use-drill-file-origin', '--no-x2', '--no-netlist', '--check-zones', PCB_FILE)
     kicad_cli('pcb', 'export', 'drill', '-o', GERBER_DIR + '/', '--format', 'excellon', '--drill-origin', 'plot',
-              '--excellon-zeros-format', 'decimal', '--generate-map', '--map-format', 'gerberx2', PCB_FILE)
-    files = sorted(os.listdir(GERBER_DIR))
+              '--excellon-zeros-format', 'decimal', '--excellon-separate-th', PCB_FILE)
+    # JLCPCB's KiCad guide: plated and non-plated holes in separate files, no map, no job file
+    files = sorted(f for f in os.listdir(GERBER_DIR) if not f.endswith('.gbrjob'))
     z = os.path.join(FAB_DIR, STEM + '-gerbers.zip')
     with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as zf:
         for f in files:
@@ -158,14 +163,39 @@ def run():
     ensure_dir(FAB_DIR)
     z, files = gerbers()
     print('fab: %d gerber/drill files -> %s' % (len(files), os.path.relpath(z, PROJECT_DIR)))
-    out, n = cpl()
-    print('fab: %d placements -> %s' % (n, os.path.relpath(out, PROJECT_DIR)))
+    cpl_file, n = cpl()
+    print('fab: %d placements -> %s' % (n, os.path.relpath(cpl_file, PROJECT_DIR)))
     out, n, missing = bom()
     print('fab: %d BOM lines -> %s' % (n, os.path.relpath(out, PROJECT_DIR)))
     if missing:
         print('fab: WARNING no LCSC part number (JLC will not place these; add the code in schgen parts.py '
               'or confirm they are not assembled): %s' % ', '.join(missing))
-    return 0
+    probs = designator_problems(out, cpl_file)
+    for p in probs:
+        print('fab: ERROR ' + p)
+    return 1 if probs else 0
+
+
+def designator_problems(bom_file, cpl_file):
+    """JLC matches BOM rows to placements by designator, so the two files must name exactly the same parts.
+    KiCad exports a reference that does not end in a digit ("C10A") as "C10A?" in the BOM but not in the
+    position file, which once left six parts unmatched."""
+    bom_refs = [d.strip() for r in csv.DictReader(open(bom_file, newline='')) for d in r['Designator'].split(',')]
+    cpl_refs = [r['Designator'].strip() for r in csv.DictReader(open(cpl_file, newline=''))]
+    probs = []
+    bad = sorted({d for d in bom_refs + cpl_refs if not re.fullmatch(r'[A-Z]+[0-9]+', d)})
+    if bad:
+        probs.append('designators that are not letters + digits: %s' % ', '.join(bad))
+    for name, refs in (('BOM', bom_refs), ('CPL', cpl_refs)):
+        dup = sorted({d for d in refs if refs.count(d) > 1})
+        if dup:
+            probs.append('%s lists a designator more than once: %s' % (name, ', '.join(dup)))
+    only_bom, only_cpl = sorted(set(bom_refs) - set(cpl_refs)), sorted(set(cpl_refs) - set(bom_refs))
+    if only_bom:
+        probs.append('in the BOM but not in the CPL: %s' % ', '.join(only_bom))
+    if only_cpl:
+        probs.append('in the CPL but not in the BOM: %s' % ', '.join(only_cpl))
+    return probs
 
 
 def main(argv=None):

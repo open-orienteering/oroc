@@ -7,7 +7,6 @@
 typedef struct {
 	uint32_t magic;
 	uint16_t version;
-	uint16_t crc;
 	uint8_t  rx_hours;          /* hours of RX after shake / rx on */
 	uint8_t  channel;           /* 0=red, 1=blue */
 	uint8_t  ack_enable;
@@ -19,6 +18,7 @@ typedef struct {
 	char     apn[32];
 	char     host[48];
 	uint16_t port;
+	uint16_t crc;               /* MUST stay last: cfg_crc() hashes bytes 0..offsetof(crc) */
 } oroc_cfg_t;
 
 void config_init(void);

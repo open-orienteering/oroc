@@ -193,56 +193,16 @@
 		(remove_unused_layers no)
 		(uuid "d69f5e3b-30de-46fd-ae55-52007c94419e")
 	)
-	(pad "A1B12" smd custom
+	(pad "A1B12" smd rect
 		(at -3.2 -2.47)
-		(size 0.01 0.01)
+		(size 0.6 1.3)
 		(layers "F.Cu" "F.Mask" "F.Paste")
-		(thermal_bridge_angle 90)
-		(options
-			(clearance outline)
-			(anchor circle)
-		)
-		(primitives
-			(gr_poly
-				(pts
-					(xy 0.3 0.65)
-					(xy 0.3 -0.65)
-					(xy 0 -0.65)
-					(xy -0.3 -0.65)
-					(xy -0.3 0.65)
-					(xy 0 0.65)
-					(xy 0.3 0.65)
-				)
-				(width 0.1)
-				(fill yes)
-			)
-		)
 		(uuid "fd26d172-e9b2-4415-a47e-3c34c270a411")
 	)
-	(pad "A4B9" smd custom
+	(pad "A4B9" smd rect
 		(at -2.4 -2.47)
-		(size 0.01 0.01)
+		(size 0.6 1.3)
 		(layers "F.Cu" "F.Mask" "F.Paste")
-		(thermal_bridge_angle 90)
-		(options
-			(clearance outline)
-			(anchor circle)
-		)
-		(primitives
-			(gr_poly
-				(pts
-					(xy 0.3 0.65)
-					(xy 0.3 -0.65)
-					(xy 0 -0.65)
-					(xy -0.3 -0.65)
-					(xy -0.3 0.65)
-					(xy 0 0.65)
-					(xy 0.3 0.65)
-				)
-				(width 0.1)
-				(fill yes)
-			)
-		)
 		(uuid "9d3a5520-9155-401c-abc3-bd9ed6279b57")
 	)
 	(pad "A5" smd rect
@@ -269,58 +229,16 @@
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(uuid "f388d33e-d542-4df9-9f1d-a72961788ccb")
 	)
-	(pad "B1A12" smd custom
+	(pad "B1A12" smd rect
 		(at 3.2 -2.47)
-		(size 0.01 0.01)
+		(size 0.6 1.3)
 		(layers "F.Cu" "F.Mask" "F.Paste")
-		(thermal_bridge_angle 90)
-		(options
-			(clearance outline)
-			(anchor circle)
-		)
-		(primitives
-			(gr_poly
-				(pts
-					(xy -0.3 -0.65)
-					(xy -0.3 0.65)
-					(xy -0.01 0.65)
-					(xy 0 0.65)
-					(xy 0.3 0.65)
-					(xy 0.3 -0.65)
-					(xy 0 -0.65)
-					(xy -0.01 -0.65)
-					(xy -0.3 -0.65)
-				)
-				(width 0.1)
-				(fill yes)
-			)
-		)
 		(uuid "bf33b883-611e-48a0-9e40-ddd7d95c51b4")
 	)
-	(pad "B4A9" smd custom
+	(pad "B4A9" smd rect
 		(at 2.4 -2.47)
-		(size 0.01 0.01)
+		(size 0.6 1.3)
 		(layers "F.Cu" "F.Mask" "F.Paste")
-		(thermal_bridge_angle 90)
-		(options
-			(clearance outline)
-			(anchor circle)
-		)
-		(primitives
-			(gr_poly
-				(pts
-					(xy 0.3 0.65)
-					(xy 0.3 -0.65)
-					(xy 0 -0.65)
-					(xy -0.3 -0.65)
-					(xy -0.3 0.65)
-					(xy 0 0.65)
-					(xy 0.3 0.65)
-				)
-				(width 0.1)
-				(fill yes)
-			)
-		)
 		(uuid "38316d2d-ac52-4bed-ba9e-91cf53d376d5")
 	)
 	(pad "B5" smd rect
@@ -350,7 +268,7 @@
 	(embedded_fonts no)
 	(model "${KIPRJMOD}/oroc_v3.3dshapes/USB-C_SMD-TYPE-C-31-M-12_1.wrl"
 		(offset
-			(xyz 0 -1.1 0.85)
+			(xyz 0 -2.47 0)
 		)
 		(scale
 			(xyz 1 1 1)

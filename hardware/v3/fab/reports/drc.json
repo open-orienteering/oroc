@@ -1,0 +1,245 @@
+{
+    "$schema": "https://schemas.kicad.org/drc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2026-12-09T11:03:06",
+    "ignored_checks": [
+        {
+            "description": "Footprint has no courtyard defined",
+            "key": "missing_courtyard"
+        },
+        {
+            "description": "Track endpoint not centered on via",
+            "key": "track_not_centered_on_via"
+        },
+        {
+            "description": "Tuning profile track geometries",
+            "key": "tuning_profile_track_geometries"
+        },
+        {
+            "description": "Footprint doesn't match symbol's footprint filters",
+            "key": "footprint_filters_mismatch"
+        },
+        {
+            "description": "PTH inside courtyard",
+            "key": "pth_inside_courtyard"
+        },
+        {
+            "description": "NPTH inside courtyard",
+            "key": "npth_inside_courtyard"
+        },
+        {
+            "description": "Footprint component type doesn't match footprint pads",
+            "key": "footprint_type_mismatch"
+        }
+    ],
+    "included_severities": [
+        "error",
+        "warning",
+        "exclusion"
+    ],
+    "kicad_version": "10.0.8",
+    "schematic_parity": [],
+    "source": "oroc_v3.kicad_pcb",
+    "unconnected_items": [],
+    "violations": [
+        {
+            "description": "Differential uncoupled length too long (usb_diff_pair_uncoupled maximum uncoupled length 6,0000 mm; actual 8,6366 mm)",
+            "items": [
+                {
+                    "description": "Track [USB1_D+] on F.Cu, length 0,8000 mm",
+                    "pos": {
+                        "x": 153.45,
+                        "y": 71.6
+                    },
+                    "uuid": "2be8115e-e61e-5eb1-8b90-c81276171579"
+                },
+                {
+                    "description": "Track [USB1_D-] on F.Cu, length 0,9899 mm",
+                    "pos": {
+                        "x": 149.2,
+                        "y": 73.05
+                    },
+                    "uuid": "0f21e6d0-c9d5-5f9e-98e1-41997c359488"
+                }
+            ],
+            "severity": "error",
+            "type": "diff_pair_uncoupled_length_too_long"
+        },
+        {
+            "description": "Skew between tracks out of range (rule 'usb_skew' max skew 0,5000 mm; actual -1,2832 mm; target net length 18,6528 mm (from USB1_D-); actual 17,3696 mm)",
+            "items": [
+                {
+                    "description": "Track [USB1_D+] on B.Cu, length 1,0000 mm",
+                    "pos": {
+                        "x": 146.15,
+                        "y": 66.803
+                    },
+                    "uuid": "b8a6ce51-9f34-5882-8e3a-5e22436995c6"
+                }
+            ],
+            "severity": "error",
+            "type": "skew_out_of_range"
+        },
+        {
+            "description": "Silkscreen clipped by solder mask",
+            "items": [
+                {
+                    "description": "Segment of BT1 on F.Silkscreen",
+                    "pos": {
+                        "x": 123.7,
+                        "y": 81.8
+                    },
+                    "uuid": "a85d497f-0918-5386-bda8-eec05880cdc8"
+                },
+                {
+                    "description": "NPTH pad of BT1",
+                    "pos": {
+                        "x": 83.35,
+                        "y": 82.75
+                    },
+                    "uuid": "9e73e0d0-43ab-5ffa-ab6b-79b31839f271"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_over_copper"
+        },
+        {
+            "description": "Silkscreen clipped by solder mask",
+            "items": [
+                {
+                    "description": "Segment of J6 on F.Silkscreen",
+                    "pos": {
+                        "x": 128.5,
+                        "y": 65.74
+                    },
+                    "uuid": "3eea32f4-4cfd-56a5-a91a-47db1e5fed8d"
+                },
+                {
+                    "description": "NPTH pad of J6",
+                    "pos": {
+                        "x": 128.5,
+                        "y": 64.58
+                    },
+                    "uuid": "28945fa3-02d2-5681-a3f1-a6ac3913a51a"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_over_copper"
+        },
+        {
+            "description": "Silkscreen clipped by solder mask",
+            "items": [
+                {
+                    "description": "Segment of BT1 on F.Silkscreen",
+                    "pos": {
+                        "x": 84.42,
+                        "y": 89.73
+                    },
+                    "uuid": "682de62e-4206-5570-8b3f-74204f471359"
+                },
+                {
+                    "description": "NPTH pad of BT1",
+                    "pos": {
+                        "x": 83.35,
+                        "y": 82.75
+                    },
+                    "uuid": "9e73e0d0-43ab-5ffa-ab6b-79b31839f271"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_over_copper"
+        },
+        {
+            "description": "Silkscreen clipped by board edge",
+            "items": [
+                {
+                    "description": "Segment on Edge.Cuts",
+                    "pos": {
+                        "x": 170.0,
+                        "y": 130.0
+                    },
+                    "uuid": "8af224e8-6dbf-43b5-bc41-093d46681de7"
+                },
+                {
+                    "description": "Segment of U6 on F.Silkscreen",
+                    "pos": {
+                        "x": 168.26,
+                        "y": 87.72
+                    },
+                    "uuid": "22c60498-4026-5f04-86c8-556e01852c35"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_edge_clearance"
+        },
+        {
+            "description": "Silkscreen clipped by board edge",
+            "items": [
+                {
+                    "description": "Segment on Edge.Cuts",
+                    "pos": {
+                        "x": 170.0,
+                        "y": 130.0
+                    },
+                    "uuid": "8af224e8-6dbf-43b5-bc41-093d46681de7"
+                },
+                {
+                    "description": "Segment of U6 on F.Silkscreen",
+                    "pos": {
+                        "x": 175.13,
+                        "y": 103.28
+                    },
+                    "uuid": "3af7c7a5-931f-5515-aeb8-a2f4bb251b7c"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_edge_clearance"
+        },
+        {
+            "description": "Silkscreen clipped by board edge",
+            "items": [
+                {
+                    "description": "Segment on Edge.Cuts",
+                    "pos": {
+                        "x": 170.0,
+                        "y": 61.0
+                    },
+                    "uuid": "1c6d3b6e-c2e5-464a-9927-2efad16c31d6"
+                },
+                {
+                    "description": "Segment of J3 on F.Silkscreen",
+                    "pos": {
+                        "x": 142.43,
+                        "y": 60.4805
+                    },
+                    "uuid": "72b7c3d2-11cf-5590-a956-d6f1b2f2be11"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_edge_clearance"
+        },
+        {
+            "description": "Silkscreen clipped by board edge",
+            "items": [
+                {
+                    "description": "Segment on Edge.Cuts",
+                    "pos": {
+                        "x": 170.0,
+                        "y": 61.0
+                    },
+                    "uuid": "1c6d3b6e-c2e5-464a-9927-2efad16c31d6"
+                },
+                {
+                    "description": "Segment of J3 on F.Silkscreen",
+                    "pos": {
+                        "x": 151.37,
+                        "y": 60.4805
+                    },
+                    "uuid": "da973873-7a14-5abd-9458-a5a30e2c3b55"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_edge_clearance"
+        }
+    ]
+}

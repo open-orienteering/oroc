@@ -252,10 +252,15 @@ def _property(name, value, at, layer, hide, ref, idx, side, size=1.27):
 
 
 def _apply_label(prop, at):
-    """Put a read-back (x, y, rot) onto a property, replacing the library position."""
+    """Put a read-back (x, y, rot[, 'hide']) onto a property, replacing the library position.
+    'hide' keeps the designator off the silkscreen where there is no room for it (it stays on F.Fab).
+    """
     node = find(prop, 'at')
     node[1], node[2] = n6(at[0]), n6(at[1])
     _set_angle(node, at[2])
+    if len(at) > 3 and at[3] == 'hide' and not find(prop, 'hide'):
+        lay = find(prop, 'layer')
+        prop.insert(prop.index(lay) + 1 if lay is not None else 3, S('hide', Sym('yes')))
 
 
 def _apply_pad_options(pad, nodes):

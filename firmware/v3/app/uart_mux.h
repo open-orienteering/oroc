@@ -26,6 +26,14 @@ int  console_read(uint8_t *buf, size_t n, uint32_t timeout_ms);
 bool console_inject_line(const char *s, size_t n);
 bool console_take_injected_line(char *dst, size_t cap);
 
+/*
+ * UART_TX reaches the modem RXD through R30/R31 (4.7k/5.1k).  on = false: plain GPIO held low
+ * (nothing flows into a module without supply).  on = true: idle high, and the UART function
+ * while the mux is on MODEM.  modem.c switches it on once VDD_EXT is up and off before the
+ * supply is cut; a mux change keeps the state that matches the modem.
+ */
+void uart_mux_modem_tx(bool on);
+
 /* Modem session raw I/O (only valid while mux == MODEM). */
 int  modem_uart_write(const void *buf, size_t n);
 int  modem_uart_read(uint8_t *buf, size_t n, uint32_t timeout_ms);

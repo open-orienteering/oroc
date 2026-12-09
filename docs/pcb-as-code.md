@@ -74,13 +74,23 @@ python3 tools/pcbgen/generate.py --route --check --fab
 python3 tools/pcbgen/jlc_verify.py
 ```
 
-### EasyEDA libraries & 3D models
+### EasyEDA libraries, 3D STEP models & enclosure fit check
 
 Project-local symbols (`*.kicad_sym`) and footprints (`*.pretty/`) are imported
 via `tools/import_easyeda.py` and committed directly in the repository. Heavy
-3D STEP/WRL models (`*.3dshapes/`) are omitted from git and can be regenerated
-any time by running:
+per-part 3D STEP/WRL models (`*.3dshapes/`) are omitted from git; for `v2` they
+can be restored locally with `python3 tools/import_easyeda.py`.
+
+For **`v3`**, the project libraries were corrected by hand against component
+datasheets after the initial import (`J3` power pads, `U5` paste, `BT1` peg
+hole, `J5` 3D model, `U7` pins 82/85), so `tools/import_easyeda.py` refuses to
+run without `--force`. The complete assembled PCB 3D STEP model
+(`hardware/v3/3d/oroc_v3.step`), the official Kradex `ZP120.80.45` enclosure
+STEP (`hardware/v3/tools/enclosure/models/ZP120_80_45.step`), and the automated
+B-rep clearance & interference checker (`hardware/v3/tools/enclosure/fit_check.py`)
+are committed directly in the repository:
 
 ```bash
-python3 tools/import_easyeda.py
+cd hardware/v3
+python3 tools/enclosure/fit_check.py --board oroc_v3.kicad_pcb --out /tmp/fit
 ```

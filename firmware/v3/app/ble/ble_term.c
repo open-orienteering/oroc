@@ -8,6 +8,7 @@
  */
 #include "ble_term.h"
 #include "uart_mux.h"
+#include "app_events.h"
 
 /* ble_user_config.h must come before icall_ble_api.h (pulled in by
  * bleapputil_api.h), whose function-like macros clash with its prototypes. */
@@ -22,6 +23,7 @@
 
 #include <FreeRTOS.h>
 #include <task.h>
+#include <ti/drivers/dpl/HwiP.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -68,11 +70,14 @@ static bool in_isr(void)
 
 static void kick_flush(void)
 {
-	if (!s_flush_queued) {
+	uintptr_t key = HwiP_disable();
+	bool need = !s_flush_queued;
+	if (need) {
 		s_flush_queued = true;
-		if (BLEAppUtil_invokeFunction(flush_cb, NULL) != SUCCESS) {
-			s_flush_queued = false;
-		}
+	}
+	HwiP_restore(key);
+	if (need && BLEAppUtil_invokeFunction(flush_cb, NULL) != SUCCESS) {
+		s_flush_queued = false;
 	}
 }
 
@@ -85,29 +90,31 @@ void ble_term_console_out(const void *buf, size_t n)
 	bool may_block = !in_isr() && xTaskGetSchedulerState() == taskSCHEDULER_RUNNING &&
 	                 xTaskGetCurrentTaskHandle() != s_ble_task;
 	while (n > 0) {
+		uintptr_t key = HwiP_disable();
 		uint16_t room = (uint16_t)(TX_CAP - 1 - tx_used());
-		if (room == 0) {
-			if (!may_block) {
-				break;                         /* drop rather than deadlock */
-			}
-			kick_flush();
-			int waited = 0;
-			while ((TX_CAP - 1 - tx_used()) == 0 && s_notify && waited < 500) {
-				vTaskDelay(pdMS_TO_TICKS(5));
-				waited += 5;
-			}
-			if ((TX_CAP - 1 - tx_used()) == 0) {
-				break;                         /* link stalled: drop the rest */
-			}
-			continue;
-		}
 		size_t chunk = n < room ? n : room;
 		for (size_t i = 0; i < chunk; i++) {
 			s_tx[s_tx_head] = p[i];
 			s_tx_head = (uint16_t)((s_tx_head + 1) % TX_CAP);
 		}
-		p += chunk;
-		n -= chunk;
+		HwiP_restore(key);
+		if (chunk > 0) {
+			p += chunk;
+			n -= chunk;
+			continue;
+		}
+		if (!may_block) {
+			break;                         /* drop rather than deadlock */
+		}
+		kick_flush();
+		int waited = 0;
+		while ((TX_CAP - 1 - tx_used()) == 0 && s_notify && waited < 500) {
+			vTaskDelay(pdMS_TO_TICKS(5));
+			waited += 5;
+		}
+		if ((TX_CAP - 1 - tx_used()) == 0) {
+			break;                         /* link stalled: drop the rest */
+		}
 	}
 	kick_flush();
 }
@@ -401,12 +408,10 @@ extern assertCback_t halAssertCback;
 void AssertHandler(uint8 cause, uint8 sub)
 {
 	static const char hex[] = "0123456789ABCDEF";
-	char msg[] = "\n!!! BLE stack assert cause=0x00 sub=0x00\n";
-	msg[30] = hex[cause >> 4]; msg[31] = hex[cause & 15];
-	msg[39] = hex[sub >> 4];   msg[40] = hex[sub & 15];
-	taskDISABLE_INTERRUPTS();
-	SEGGER_RTT_WriteString(0, msg);
-	for (;;) {}
+	char msg[] = "BLE stack assert cause=0x00 sub=0x00";
+	msg[25] = hex[cause >> 4]; msg[26] = hex[cause & 15];
+	msg[34] = hex[sub >> 4];   msg[35] = hex[sub & 15];
+	app_fatal(msg, NULL);      /* modem switch open, reset: no silent loop */
 }
 
 void ble_term_init(void)

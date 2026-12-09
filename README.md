@@ -1,7 +1,7 @@
 # OROC — Open Radio Online Control
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Status: v2 Bench-Verified · v3 In Design](https://img.shields.io/badge/Hardware-v2%20Working%20%C2%B7%20v3%20WIP-brightgreen.svg)](docs/hardware-revisions.md)
+[![Status: v2 Bench-Verified · v3 Ordered](https://img.shields.io/badge/Hardware-v2%20Working%20%C2%B7%20v3%20Ordered-brightgreen.svg)](docs/hardware-revisions.md)
 
 An open-source, battery-powered **radio online control** for orienteering.
 OROC listens for 2.4 GHz **SPORTident SRR** punches from SIAC cards and
@@ -33,7 +33,7 @@ without opening the case.
 |---|---|---|---|---|---|
 | **`v1` (eval)** | Built & tested | nRF9160 + EFR32BG22 + CC2340R5 | nRF9160 (LTE-M/NB-IoT + GNSS) | Dual-radio evaluation board. Proved CC2340R5 receives and ACKs SRR natively; retired BG22 & nRF9160. | [`docs/rev-v1.md`](docs/rev-v1.md) |
 | **`v2`** | **Built & verified** | CC2340R5 (`RF-BM-2340B1`) | SIMCom `SIM7080G` (LTE-M / NB-IoT) | First standalone single-MCU prototype. SRR RX/ACK, LTE attach & UDP round-trip, BLE console, sensors, and buzzer all verified on hardware. | [`docs/rev-v2.md`](docs/rev-v2.md) |
-| **`v3`** | **In design (WIP)** | CC2340R5 (`RF-BM-2340B1`) + 2 MB SPI NOR flash | SIMCom `A7683E` (LTE Cat-1 bis) | Cost- and production-optimized: ≤ 100 mm JLCPCB Economic PCBA, modem load switch (~0 µA shelf drain), OTA staging flash, R12 bootloader fix. | [`docs/rev-v3.md`](docs/rev-v3.md) |
+| **`v3`** | **Ordered (awaiting delivery)** | CC2340R5 (`RF-BM-2340B1`) + 2 MB SPI NOR flash | SIMCom `A7683E` (LTE Cat-1 bis) | Production-oriented spin: 90 × 69 mm for IP67 Kradex `ZP120.80.45SUb` enclosure (≤ 100 mm tier, OSP), soft-start modem load switch + active discharge, OTA staging flash, `R12`/`R13 = 100 Ω` USB bootloader fix, AC-coupled buzzer, TI `I2C_01` resistors. | [`docs/rev-v3.md`](docs/rev-v3.md) |
 
 See [`docs/hardware-revisions.md`](docs/hardware-revisions.md) for the full
 side-by-side comparison and engineering lessons from each spin.
@@ -54,8 +54,9 @@ side-by-side comparison and engineering lessons from each spin.
   catalogue verification.
 
 **In progress / next:**
-- Finalising `oroc_v3` PCB routing and fabrication (Cat-1 bis modem, 2 MB OTA
-  flash, JLCPCB Economic PCBA).
+- Bench bring-up of the ordered `oroc_v3` batch (Cat-1 bis `A7683E` modem,
+  soft-start load switch & active discharge, 2 MB OTA flash, `CH340K` USB
+  bootloader, and Kradex `ZP120.80.45SUb` enclosure RF range test).
 - Server upload protocol (ROC-compatible / live results forwarding) and punch
   queueing across cellular dropouts.
 - Over-the-air firmware updates (MCUboot via the `v3` external SPI flash, over
@@ -71,7 +72,7 @@ side-by-side comparison and engineering lessons from each spin.
 | [`docs/hardware-revisions.md`](docs/hardware-revisions.md) | Side-by-side comparison and design evolution from `v1` to `v2` to `v3` |
 | [`docs/rev-v1.md`](docs/rev-v1.md) | `oroc_v1` evaluation board: schematics, photos, and radio bring-up results |
 | [`docs/rev-v2.md`](docs/rev-v2.md) | `oroc_v2` working prototype: pin map, bench logs, LTE/BLE bring-up, errata |
-| [`docs/rev-v3.md`](docs/rev-v3.md) | `oroc_v3` upcoming revision: Cat-1 bis, OTA flash, JLCPCB Economic PCBA |
+| [`docs/rev-v3.md`](docs/rev-v3.md) | `oroc_v3` ordered production spin: Cat-1 bis, OTA flash, Kradex IP67 enclosure fit, 3D models |
 | [`docs/pcb-as-code.md`](docs/pcb-as-code.md) | How schematics and PCBs are generated from Python (`schgen` & `pcbgen`) |
 | [`docs/ordering.md`](docs/ordering.md) | Step-by-step JLCPCB PCB + PCBA ordering guide |
 | [`hardware/`](hardware/) | KiCad 10 projects, PDF schematics, fab outputs (Gerbers/BOM/CPL), and generators for `v1`, `v2`, `v3` |

@@ -3,31 +3,31 @@
 OROC has evolved through three hardware revisions, each driven directly by what
 the previous board taught us on the bench.
 
-| | `oroc_v1` (Eval) | `oroc_v2` (Prototype) | `oroc_v3` (Production / WIP) |
+| | `oroc_v1` (Eval) | `oroc_v2` (Prototype) | `oroc_v3` (Production / Ordered) |
 |---|---|---|---|
-| **Status** | Built & tested (Jan–Oct 2026) | **Built & verified** (Oct–Nov 2026) | **In design** (schematic verified, PCB routing WIP) |
-| **Role** | De-risk 2.4 GHz SRR radio & cellular SiP | First standalone single-MCU working unit | Cost- & OTA-optimized production spin |
+| **Status** | Built & tested (Jan–Oct 2026) | **Built & verified** (Oct–Nov 2026) | **Ordered at JLCPCB** (Dec 2026; awaiting delivery) |
+| **Role** | De-risk 2.4 GHz SRR radio & cellular SiP | First standalone single-MCU working unit | Production-oriented, IP67-enclosure-matched spin |
 | **Main MCU** | Nordic `nRF9160` (SiP) | TI `CC2340R5` (`RF-BM-2340B1`) | TI `CC2340R5` (`RF-BM-2340B1`) |
 | **2.4 GHz SRR Radio** | **Both** `RF-BM-BG22A3` (BG22) & `RF-BM-2340B1` (CC2340) | `CC2340R5` (same MCU) | `CC2340R5` (same MCU) |
 | **Cellular Modem** | `nRF9160` (LTE-M / NB-IoT) | SIMCom `SIM7080G` (LTE-M / NB-IoT) | SIMCom `A7683E` (LTE Cat-1 bis, B1/3/5/7/8/20/28) |
 | **GNSS** | `nRF9160` + `AW5005EDNR` LNA + SAW | Removed (not needed for fixed controls) | Removed |
 | **External OTA Flash** | None | None | **2 MB `P25Q16H`** SPI NOR (<1 µA deep sleep) |
-| **Power Buck** | `TPS62902` (3.3 V; FB erratum) | `TPS62902` (3.8 V, VSET mode) | `TPS62902` (3.90 V, ext. FB, Basic resistors) |
-| **3.3 V LDO** | None (buck directly to 3.3 V) | `XC6206P332MR` (1 µA Iq) | Dual `XC6206P332MR` (main + USB-only) |
-| **Modem Power Gating** | None | Always on `+3V8` (PWRKEY off) | **High-side `AO3401A` soft-start load switch** (~0 µA off) |
+| **Power Buck** | `TPS62902` (3.3 V; FB erratum) | `TPS62902` (3.8 V, VSET mode) | `TPS62902` (3.90 V, ext. FB, Basic resistors, `JP1` bridge) |
+| **3.3 V LDO** | None (buck directly to 3.3 V) | `XC6206P332MR` (1 µA Iq) | `XC6206P332MR` (main, 1 µA) + `MCP1703` (16 V VBUS-only) |
+| **Modem Power Gating** | None | Always on `+3V8` (PWRKEY off) | **High-side `AO3401A` soft-start (~18 ms)** + **`Q13`/`R27` active discharge** |
 | **Level Shifter (1.8↔3.3 V)** | None (all 3.3 V / nRF VIO) | `TXB0106PWR` (6-ch auto-dir IC) | **100% Basic discrete** (dividers + 2× `MMBT3904`) |
-| **USB Interface** | None (SWD Tag-Connect only) | USB-C + `FSUSB42UMX` mux + `SW2` + `CP2102N` (MCU or modem) | USB-C + `CH340K` @ 3.3 V (MCU-only; modem USB on test pads) |
-| **ROM Bootloader USB Flash** | N/A | Blocked by `R12 = 10 kΩ` (needs 1 kΩ rework) | **Fixed** (`R12 = 1 kΩ`) |
-| **Accelerometer** | `LIS2DE12` (SPI) | `LIS2DE12` (I2C) | `LIS2DH12TR` (I2C, in-stock drop-in) |
+| **USB Interface** | None (SWD Tag-Connect only) | USB-C + `FSUSB42UMX` mux + `SW2` + `CP2102N` (MCU or modem) | USB-C + `CH340K` @ 3.3 V (MCU-only; modem USB + `BOOT_CFG` on TPs) |
+| **ROM Bootloader USB Flash** | N/A | Blocked by `R12 = 10 kΩ` (needs 1 kΩ rework) | **Fixed** (`R12 = R13 = 100 Ω`, `R16 = 100 kΩ`, `R17 = 10 kΩ`) |
+| **Accelerometer** | `LIS2DE12` (SPI) | `LIS2DE12` (I2C) | `LIS2DH12TR` (I2C @ `0x19` + `R44`/`R45` 100 Ω per TI `I2C_01`) |
 | **Hall Switch** | `DRV5033AJ` (~2.7 mA!) | `DRV5032FA` (1.3 µA, 20 Hz) | `DRV5032FA` (1.3 µA, 20 Hz) |
-| **Buzzer** | `MLT-8530` (broken driver) | `MLT-8530` on `+3V8`, `2N7002` + `1N4148W` | `MLT-8530` on `+3V8`, `2N7002` + `1N4148W` |
-| **Board Size** | 105.5 × 55.5 mm (6 holes, recess) | 105.5 × 55.5 mm (6 holes, recess) | **100.0 × 55.5 mm** (4 v1 holes, ≤ 100 mm tier) |
-| **PCB Design Method** | Hand-drawn KiCad | **Code-generated** (`schgen` + `pcbgen`) | **Code-generated** (`schgen` + `pcbgen`) |
-| **JLCPCB PCBA Tier** | Standard | Standard (26 ext. SMT + 2 THT, ENIG) | **Economic PCBA** (12 ext. SMT, 0 THT, LF-HASL) |
+| **Buzzer** | `MLT-8530` (broken driver) | `MLT-8530` on `+3V8`, `2N7002` + `1N4148W` | `MLT-8530` on `+3V8`, **`AO3400A` + `C30` 1 µF AC-coupled gate** |
+| **Board Size / Enclosure** | 105.5 × 55.5 mm (6 holes, recess) | 105.5 × 55.5 mm (6 holes, recess) | **90.0 × 69.0 mm** (4× Ø3.5 mm for IP67 Kradex `ZP120.80.45SUb` + 2× Ø4.5 mm cable-tie holes) |
+| **PCB Design Method** | Hand-drawn KiCad | **Code-generated** (`schgen` + `pcbgen`) | **Code-generated** (`schgen` + `pcbgen`) + 3D CAD fit check |
+| **JLCPCB PCBA Tier** | Standard | Standard (44 BOM lines, 2 THT, ENIG) | **Standard PCBA** (39 BOM lines, 1 THT `BT1`, ≤ 100 mm, **OSP** $8 PCB) |
 
 ## Visual evolution
 
-| `oroc_v1` (Eval — assembled) | `oroc_v2` (Working prototype — assembled) | `oroc_v3` (Upcoming — KiCad 3D render) |
+| `oroc_v1` (Eval — assembled) | `oroc_v2` (Working prototype — assembled) | `oroc_v3` (Ordered — KiCad 3D render) |
 |---|---|---|
 | ![oroc v1 photo](images/v1-photo.jpg) | ![oroc v2 photo](images/v2-photo.jpg) | ![oroc v3 3D render](images/v3-3d.png) |
 
@@ -84,26 +84,32 @@ It also revealed four things worth fixing before building a club fleet:
 
 ### 3. How `v3` solves all four
 
-**`oroc_v3`** (currently finishing PCB routing) keeps the proven `CC2340R5`
-core and enclosure mounting holes while re-engineering the surrounding
-subsystems for real-world deployment and low-cost JLCPCB Economic PCBA:
+**`oroc_v3`** (finalised and ordered at JLCPCB in December 2026) keeps the
+proven `CC2340R5` core while re-engineering the board around an off-the-shelf
+IP67 enclosure (**Kradex `ZP120.80.45SUb TM ASA`**) and fixing every hardware
+hazard found in the pre-production design audit:
 
 - Switches cellular modem from `SIM7080G` (LTE-M/NB-IoT) to **`SIMCom A7683E`**
   (LTE Cat-1 bis) for broader European carrier support and lower BOM cost,
-  behind a **soft-start high-side load switch** (~0 µA shelf draw) and
-  `4× 47 µF` Basic bulk capacitors.
+  behind a **soft-start high-side load switch** (~18 ms gate ramp, ~0 µA shelf
+  draw), **active rail discharge** (`Q13`/`R27` for SIMCom's 2 s < 100 mV
+  requirement), and `4× 47 µF` Basic bulk capacitors.
 - Adds a **2 MB `P25Q16H` SPI NOR flash** for MCUboot OTA staging over BLE or
   LTE.
-- Fixes `R12 = 1 kΩ` and simplifies USB-C to a single MCU-only `CH340K` @ 3.3 V
-  (dropping the USB mux, mode switch, and `CP2102N`).
+- Fixes USB-C flashing (`R12 = R13 = 100 Ω`, `R16 = 100 kΩ`, `R17 = 10 kΩ`)
+  with a single MCU-only `CH340K` @ 3.3 V fed by a 16 V-rated VBUS-only
+  `MCP1703` LDO (`U12`).
 - Replaces `TXB0106` with **100% Basic discrete shifters** (zero floating
-  status, zero off-state current, $0 feeder fee).
-- Trims board width from 105.5 mm to **100.0 × 55.5 mm**, cuts paid Extended
-  SMT parts from 26 → **12**, and removes THT parts from the JLC BOM (battery
-  holder and 2-pin shunt header hand-soldered after delivery).
+  status, zero off-state current), upgrades the buzzer driver to an **AC-coupled
+  `AO3400A`** (`C30 = 1 µF`) so a stuck pin or factory firmware cannot burn the
+  coil, and adds `R44`/`R45` 100 Ω I2C series resistors per TI erratum `I2C_01`.
+- Resizes the board to **90.0 × 69.0 mm** (under JLCPCB's 100 × 100 mm $8 OSP
+  4-layer tier, with 3D-verified clearance inside the Kradex enclosure), keeps
+  `BT1` assembled by JLCPCB, and adds a cuttable `JP1` copper bridge across `J2`
+  so boards work out of the box.
 
 ## Revision deep dives
 
 - [`docs/rev-v1.md`](rev-v1.md) — `oroc_v1` evaluation board
 - [`docs/rev-v2.md`](rev-v2.md) — `oroc_v2` verified prototype
-- [`docs/rev-v3.md`](rev-v3.md) — `oroc_v3` upcoming production spin (WIP)
+- [`docs/rev-v3.md`](rev-v3.md) — `oroc_v3` ordered production spin & 3D enclosure fit

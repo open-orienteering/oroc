@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# Flash oroc_v2 firmware.
+# Flash oroc_v3 firmware.
 #
-# Default: ROM serial bootloader over the CP2102N USB-UART (cc2340-bsl).
-# Requires SW2 in MCU position, VBUS connected, and our CCFG already on the
-# device (pin trigger DIO23 = ccFLASH, driven by the DTR/RTS auto-reset pair;
-# host/sbl_enter.py does the sequence). Fresh modules: JLINK=1 once.
+# Default: ROM serial bootloader over the CH340K USB-UART (cc2340-bsl).
+# Requires USB connected and our CCFG already on the device (pin trigger
+# DIO23 = ccFLASH, driven by the DTR/RTS auto-reset pair; host/sbl_enter.py
+# does the sequence). Fresh modules: JLINK=1 once (see docs/ordering.md,
+# "First power-up": no cells, no SIM, flash at once).
 #
-# Hardware note (v2 as built): the ROM bootloader puts a pull-up on its RX pin
-# (DIO22). Through the 10k series R12 the CP2102N cannot pull DIO22 below the
-# input threshold, so the bootloader never sees the sync bytes — the app UART
-# (no pull) works fine. USB flashing needs R12 <= 1k (verified with the ROM
-# pull-up defeated: sync/erase/write/verify OK at 500 kbaud). See tools/BENCH.md.
+# History (v2 as built): the ROM bootloader puts a pull-up on its RX pin
+# (DIO22) and the bridge could not pull it low through a 10k series R12.
+# v3 has R12 = 100R. See tools/BENCH.md.
 #
 # Both paths erase the whole flash (cc2340-bsl -e is a mass erase and the
 # J-Link CC2340R5 loader mass-erases on any download), i.e. the NVS config
@@ -20,6 +19,8 @@
 #   ./flash.sh path/to/image.hex
 #   JLINK=1 ./flash.sh              # SWD via Tag-Connect J4 (TC2030)
 #   JLINK=1 ./flash.sh --erase
+#   ./flash.sh --reset-only         # reset the MCU through the CH340K lines, no flashing
+#   HOLD_MS=600 ./flash.sh          # keep ccFLASH low longer after the reset (default 300 ms)
 #
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -37,7 +38,7 @@ while [ $# -gt 0 ]; do
 		--erase) MODE=erase; shift ;;
 		--reset-only) MODE=reset; shift ;;
 		--jlink) USE_JLINK=1; shift ;;
-		-h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+		-h|--help) sed -n '2,23p' "$0"; exit 0 ;;
 		*) IMAGE="$1"; shift ;;
 	esac
 done
@@ -105,27 +106,31 @@ if [ -z "${PORT}" ]; then
 		if [ -e "$p" ]; then PORT="$p"; break; fi
 	done
 fi
-[ -n "${PORT}" ] || { log "no serial port — plug USB-C (SW2=MCU) or set PORT="; exit 1; }
+[ -n "${PORT}" ] || { log "no serial port — plug USB-C or set PORT="; exit 1; }
 
-BAUD="${BAUD:-500000}"
+BAUD="${BAUD:-230400}"
 if [ "${MODE}" = reset ]; then
 	python3 "${HERE}/host/sbl_enter.py" "${PORT}" --reset
 	exit 0
+fi
+if [ "${MODE}" = erase ]; then
+	log "--erase over USB-SBL is not supported (it would wipe the CCFG bootloader trigger); use JLINK=1 ./flash.sh --erase"
+	exit 1
 fi
 log "USB-SBL port=${PORT} baud=${BAUD} image=${IMAGE}"
 # Enter the ROM bootloader: reset with ccFLASH (DIO23) low, both lines flipped
 # in one USB request (see host/sbl_enter.py). Needs our CCFG on the device
 # (pin trigger DIO23, SBL on DIO20/22) — a fresh RF-star module has to be
 # flashed once over SWD (JLINK=1) first.
-python3 "${HERE}/host/sbl_enter.py" "${PORT}"
+python3 "${HERE}/host/sbl_enter.py" "${PORT}" ${HOLD_MS:+--hold-ms "${HOLD_MS}"}
 # -e erase, -w write, -v verify (cc2340-bsl does not toggle DTR/RTS itself).
 if ! python3 "${CC2340_BSL}" -p "${PORT}" -b "${BAUD}" -f -e -w -v "${IMAGE}"; then
 	# Leave the board running the app, not parked in the silent ROM bootloader.
 	python3 "${HERE}/host/sbl_enter.py" "${PORT}" --reset || true
 	log "FLASH FAILED. No sync ACK means the bootloader did not hear us:"
 	log "  - our CCFG not on the device yet (fresh module) -> JLINK=1 ./flash.sh"
-	log "  - R12 still 10k (ROM pull-up on DIO22 wins)     -> rework R12 to <= 1k"
-	log "  - SW2 not in MCU position / wrong PORT"
+	log "  - reset released too slowly for the hold time    -> HOLD_MS=600 ./flash.sh   (test: python3 host/sbl_enter.py ${PORT} --hold-ms 600 --check)"
+	log "  - wrong PORT, or a charge-only USB cable"
 	exit 1
 fi
 log "flashed ${IMAGE} via ${PORT}"

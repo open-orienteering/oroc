@@ -1,10 +1,13 @@
 #include "uart_mux.h"
 #include "board.h"
 #include "modem.h"
+#include "battery.h"
 
 #include <ti/drivers/UART2.h>
 #include <ti/drivers/GPIO.h>
 #include <ti/drivers/gpio/GPIOLPF3.h>
+#include <ti/drivers/Power.h>
+#include <ti/drivers/power/PowerCC23X0.h>
 
 #include "SEGGER_RTT.h"
 #if OROC_BLE
@@ -52,7 +55,7 @@ static size_t s_log_len;
 static bool s_buffering;
 
 /*
- * UART0 pin mux values for the DIOs used on oroc_v2 (SysConfig device data,
+ * UART0 pin mux values for the DIOs used on oroc_v2 and v3 (SysConfig device data,
  * CC2340R5RKP): DIO20=TXD/DIO22=RXD are PFUNC2, DIO13=TXD/DIO12=RXD are PFUNC3.
  * (DIO20 PFUNC3 is UART0 *RXD*, so the two pairs must not share one value.)
  */
@@ -76,13 +79,17 @@ static void apply_usb_pins(void)
 	                     GPIO_CFG_OUT_STD | GPIO_CFG_OUT_HIGH,
 	                     UART0_USB_PIN_MUX);
 	/*
-	 * NO pull on DIO22: the CP2102N drives it through R12 (10 k on v2) and
-	 * an internal pull-up turns every host low into a half-level the UART
-	 * never sees as a start bit (same mechanism that blocks the ROM
-	 * bootloader). UART2_open() configures it pull-less too.
+	 * Pull-up on DIO22 (v3): the CH340K holds its TXD high only weakly
+	 * (~75 k) and is diode-isolated when unpowered, so on battery the
+	 * input would float without it. R12 is 100 ohm on v3, so the bridge still
+	 * pulls the pin low against the pull-up. (v2 needed NO pull here: with
+	 * the CP2102N behind R12 = 10 k a pull-up turned every host low into a
+	 * half-level the UART never saw as a start bit.) The UART2 driver
+	 * itself muxes this pin pull-less in UART2_open() and after every
+	 * standby wake-up; see uart_mux_init() and usb_rx_wake_notify().
 	 */
 	GPIO_setConfigAndMux(OROC_UART_USB_RX_DIO,
-	                     GPIO_CFG_IN_NOPULL,
+	                     GPIO_CFG_IN_PU,
 	                     UART0_USB_PIN_MUX);
 	/*
 	 * Park the modem UART pins: on oroc_v3, UART_TX drives the 4.7k/5.1k
@@ -91,21 +98,53 @@ static void apply_usb_pins(void)
 	 * drive HIGH (UART idle) only while the modem is on.
 	 */
 	GPIO_setConfig(OROC_UART_MODEM_TX_DIO,
-	               GPIO_CFG_OUT_STD | (modem_status() ? GPIO_CFG_OUT_HIGH : GPIO_CFG_OUT_LOW));
+	               GPIO_CFG_OUT_STD | ((modem_en_is_high() && modem_status()) ? GPIO_CFG_OUT_HIGH : GPIO_CFG_OUT_LOW));
 	GPIO_setConfig(OROC_UART_MODEM_RX_DIO, GPIO_CFG_IN_NOPULL);
 }
 
 static void apply_modem_pins(void)
 {
-	GPIO_setConfigAndMux(OROC_UART_MODEM_TX_DIO,
-	                     GPIO_CFG_OUT_STD | GPIO_CFG_OUT_HIGH,
-	                     UART0_MODEM_PIN_MUX);
+	/*
+	 * TX only once the modem is up: a session takes the UART before it powers the modem,
+	 * and an idle-high TX would feed the module through R30 for the whole start-up
+	 * (~0.4 mA into its RXD protection, enough to disturb VDD_EXT / STATUS).
+	 * modem_power_on() calls uart_mux_modem_tx(true) when STATUS shows VDD_EXT.
+	 */
+	if (modem_en_is_high() && modem_status()) {
+		GPIO_setConfigAndMux(OROC_UART_MODEM_TX_DIO,
+		                     GPIO_CFG_OUT_STD | GPIO_CFG_OUT_HIGH,
+		                     UART0_MODEM_PIN_MUX);
+	} else {
+		GPIO_setConfig(OROC_UART_MODEM_TX_DIO, GPIO_CFG_OUT_STD | GPIO_CFG_OUT_LOW);
+	}
 	GPIO_setConfigAndMux(OROC_UART_MODEM_RX_DIO,
 	                     GPIO_CFG_IN_PU,
 	                     UART0_MODEM_PIN_MUX);
-	/* Park the USB pins likewise (idle-high TX keeps the CP2102N quiet). */
+	/*
+	 * Park the USB pins likewise (idle-high TX keeps the CH340K quiet; RX
+	 * keeps its pull-up so it does not float while the bridge is unpowered).
+	 */
 	GPIO_setConfig(OROC_UART_USB_TX_DIO, GPIO_CFG_OUT_STD | GPIO_CFG_OUT_HIGH);
-	GPIO_setConfig(OROC_UART_USB_RX_DIO, GPIO_CFG_IN_NOPULL);
+	GPIO_setConfig(OROC_UART_USB_RX_DIO, GPIO_CFG_IN_PU);
+}
+
+/*
+ * The UART2 driver re-muxes its SysConfig pins (DIO20/22) on every wake-up
+ * from standby (UART2LPF3_postNotifyFxn -> UART2LPF3_initIO), RX pull-less.
+ * Put the DIO22 pull-up back. Registered after UART2_open(), so it runs
+ * after the driver's own hook. Runs with interrupts disabled: no blocking.
+ */
+static Power_NotifyObj s_wake_notify;
+
+static int_fast16_t usb_rx_wake_notify(uint_fast16_t eventType, uintptr_t eventArg, uintptr_t clientArg)
+{
+	(void)eventType;
+	(void)eventArg;
+	(void)clientArg;
+	if (s_mux == UART_MUX_USB) {
+		GPIO_setConfigAndMux(OROC_UART_USB_RX_DIO, GPIO_CFG_IN_PU, UART0_USB_PIN_MUX);
+	}
+	return Power_NOTIFYDONE;
 }
 
 void uart_mux_init(void)
@@ -119,10 +158,29 @@ void uart_mux_init(void)
 	s_log_len = 0;
 	if (s_uart == NULL) {
 		printf("uart_mux: UART2 open failed (RTT-only console)\n");
+		return;
 	}
+	/* UART2_open() left DIO22 pull-less: add the pull-up (see apply_usb_pins()). */
+	GPIO_setConfigAndMux(OROC_UART_USB_RX_DIO, GPIO_CFG_IN_PU, UART0_USB_PIN_MUX);
+	Power_registerNotify(&s_wake_notify, PowerLPF3_AWAKE_STANDBY, usb_rx_wake_notify, 0);
 }
 
 uart_mux_t uart_mux_get(void) { return s_mux; }
+
+void uart_mux_modem_tx(bool on)
+{
+	lock();
+	if (!on) {
+		GPIO_setConfig(OROC_UART_MODEM_TX_DIO, GPIO_CFG_OUT_STD | GPIO_CFG_OUT_LOW);
+	} else if (s_mux == UART_MUX_MODEM) {
+		GPIO_setConfigAndMux(OROC_UART_MODEM_TX_DIO,
+		                     GPIO_CFG_OUT_STD | GPIO_CFG_OUT_HIGH,
+		                     UART0_MODEM_PIN_MUX);
+	} else {
+		GPIO_setConfig(OROC_UART_MODEM_TX_DIO, GPIO_CFG_OUT_STD | GPIO_CFG_OUT_HIGH);
+	}
+	unlock();
+}
 
 static void flush_locked(void);
 
@@ -162,6 +220,13 @@ int uart_mux_set(uart_mux_t target)
 			}
 			vTaskDelay(1);
 		} while (true);
+		/*
+		 * console_read() keeps the receiver off while USB is unplugged.
+		 * A modem session needs it on from here, as it always was: bytes
+		 * are buffered between reads, and the driver's RX standby
+		 * constraint keeps the MCU out of standby for the whole session.
+		 */
+		UART2_rxEnable(s_uart);
 		UART2_flushRx(s_uart);      /* drop typed-ahead console bytes */
 		apply_modem_pins();
 	} else {
@@ -248,8 +313,33 @@ int console_read(uint8_t *buf, size_t n, uint32_t timeout_ms)
 		vTaskDelay(pdMS_TO_TICKS(timeout_ms ? timeout_ms : 10));
 		return 0;
 	}
+	if (!battery_vbus_present()) {
+		/*
+		 * No USB host: keep the receiver off and just wait. UART2 holds a
+		 * DISALLOW_STANDBY constraint from UART2_rxEnable() until
+		 * UART2_rxDisable(), so reading here would keep the MCU out of
+		 * standby for good. Done under the mux lock (and with s_mux
+		 * re-checked) so it cannot switch RX off under a modem session
+		 * that started meanwhile. UART2_readTimeout() enables RX again by
+		 * itself once VBUS is back.
+		 */
+		lock();
+		if (s_mux == UART_MUX_USB) {
+			UART2_rxDisable(s_uart);
+		}
+		unlock();
+		vTaskDelay(pdMS_TO_TICKS(timeout_ms ? timeout_ms : 10));
+		return 0;
+	}
 	size_t got = 0;
+	lock();
+	if (s_mux != UART_MUX_USB) {
+		unlock();
+		vTaskDelay(pdMS_TO_TICKS(timeout_ms ? timeout_ms : 10));
+		return 0;
+	}
 	s_console_in_read = true;
+	unlock();
 	UART2_readTimeout(s_uart, buf, n, &got, timeout_ms * 1000u);   /* ClockP tick = 1 us */
 	s_console_in_read = false;
 	if (got > 0 && s_mux == UART_MUX_USB) {
@@ -369,14 +459,3 @@ int _close(int fd)                       { (void)fd; return -1; }
 int _fstat(int fd, void *st)             { (void)fd; (void)st; return -1; }
 int _isatty(int fd)                      { (void)fd; return 1; }
 int _lseek(int fd, int off, int whence)  { (void)fd; (void)off; (void)whence; return 0; }
-void *_sbrk(int incr)
-{
-	static uint8_t heap[4096];
-	static size_t used;
-	if (incr < 0 || used + (size_t)incr > sizeof(heap)) {
-		return (void *)-1;
-	}
-	void *p = &heap[used];
-	used += (size_t)incr;
-	return p;
-}

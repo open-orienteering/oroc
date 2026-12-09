@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-BLE terminal for the oroc_v2 console (PC side of the firmware's ble_term.c).
+BLE terminal for the oroc_v3 console (PC side of the firmware's ble_term.c).
 
 Connects to the unit advertising as "oroc" (TI Data Stream service), enables
 notifications on Data Out and writes console commands to Data In. Output is

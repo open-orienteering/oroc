@@ -202,7 +202,8 @@ def prepare_dsn(dsn, hand_nets=board.HAND_ROUTED):
         return m.group(1) + ' '.join('%s %s' % (_fmt(x), _fmt(y)) for x, y in pts) + ')'
     s = re.sub(r'(\(boundary\s*\(path pcb 0\s+)([-\d.\s]+)\)', inset, s, count=1)
     holes = ''.join('    (keepout "" (circle signal %d %s %s))\n' % (
-        int(2 * (board.HOLE_R * 1000 + HOLE_MARGIN_UM)), _fmt(x * 1000), _fmt(-y * 1000)) for x, y in board.HOLES)
+        int(2 * (hr * 1000 + HOLE_MARGIN_UM)), _fmt(x * 1000), _fmt(-y * 1000))
+        for x, y, hr, _, _, _ in board.ALL_HOLES)
     s = s.replace('    (via "Via[', holes + '    (via "Via[', 1)
     open(dsn, 'w').write(s)
 

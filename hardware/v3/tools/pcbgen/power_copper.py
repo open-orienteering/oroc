@@ -32,16 +32,17 @@ VIA_SIZE, VIA_DRILL = 0.8, 0.4
 ROUTES = [
     (BAT_LINK, 'B.Cu', W_LINK, [('BT1', '3'), ('BT1', '4')]),
     (BAT_LINK, 'F.Cu', W_LINK, [('BT1', '3'), ('BT1', '4')]),
-    # 45 degree diagonal from pad 1 to the holder's top edge, then west along the J1 pin row
-    (BAT_PLUS, 'B.Cu', W_BAT_B, [('BT1', '1'), (95.0, 87.01), (95.0, 77.645), ('J1', '1')]),
+    # 45 degree diagonal from pad 1 to the holder's top edge (routing left of the top cable-tie hole),
+    # then west along the J1 pin row
+    (BAT_PLUS, 'B.Cu', W_BAT_B, [('BT1', '1'), (97.5, 88.01), (97.5, 78.645), ('J1', '1')]),
     (BAT_PLUS, 'F.Cu', W_BAT_F, [('J1', '1'), ('Q1', '3')]),
-    (BAT_PLUS, 'F.Cu', W_PULLUP, [('Q1', '3'), (81.4625, 77.0923), (82.9848, 75.57), (85.1968, 75.57),
-                                  (86.0113, 74.7555), (86.0113, 74.1013), ('R2', '1')]),
+    (BAT_PLUS, 'F.Cu', W_PULLUP, [('Q1', '3'), (86.7625, 78.0923), (88.2848, 76.57), (90.4968, 76.57),
+                                  (91.3113, 75.7555), (91.3113, 75.1013), ('R2', '1')]),
 ]
 # (net, (x, y)) through vias F.Cu <-> B.Cu
 VIAS = [
-    (BAT_PLUS, (79.4, 77.645)),
-    (BAT_PLUS, (80.3, 77.645)),
+    (BAT_PLUS, (84.7, 78.645)),
+    (BAT_PLUS, (85.6, 78.645)),
 ]
 
 

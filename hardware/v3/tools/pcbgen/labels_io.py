@@ -16,6 +16,7 @@ HEADER = '''"""Footprint-local Reference and Value positions: ref -> {name: (x, 
 Rewritten by `python3 tools/pcbgen/readback.py` from the board file.  Coordinates are
 the footprint-local `(at ...)` KiCad saves on the property (reference designators live
 on the silkscreen).  A part missing here keeps the footprint library position.
+A 4th element 'hide' keeps a designator off the silkscreen (no room for it).
 """
 
 LABELS = {
@@ -64,8 +65,9 @@ def write(labels, path=LABELS_FILE):
             for name in ('Reference', 'Value'):
                 if name not in labels[r]:
                     continue
-                x, y, rot = labels[r][name]
-                parts.append("'%s': (%s, %s, %s)" % (name, _num(x), _num(y), _num(rot)))
+                x, y, rot = labels[r][name][:3]
+                hide = ", 'hide'" if len(labels[r][name]) > 3 else ''
+                parts.append("'%s': (%s, %s, %s%s)" % (name, _num(x), _num(y), _num(rot), hide))
             lines.append("    %-7s {%s},\n" % ("'%s':" % r, ', '.join(parts)))
     lines.append('}\n')
     text = ''.join(lines)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Put the CC2340 on oroc_v2 into its ROM serial bootloader via the CP2102N
+Put the CC2340 on oroc_v3 into its ROM serial bootloader via the CH340K
 DTR/RTS auto-reset circuit, or just reset it.
 
 Circuit (ESP32 style, MMBT3904 pair, no RC):
@@ -14,8 +14,19 @@ line is low:
 
 The ROM samples the backdoor pin within microseconds of reset release, so the
 two lines must change in the *same* USB request. pyserial toggles them one at
-a time (>1 ms apart); TIOCMSET through the cp210x driver sets both in one
-CP210X_SET_MHS transfer, which is what this script relies on. Linux only.
+a time (>1 ms apart); TIOCMSET sets both in one USB request, which is what
+this script relies on (v2: cp210x, CP210X_SET_MHS). Linux only.
+
+oroc_v3: the bridge is a CH340K (Linux driver ch341). That driver also sets
+DTR and RTS from one TIOCMSET in a single control request (ch341_tiocmset ->
+CH341_REQ_MODEM_CTRL; checked in drivers/usb/serial/ch341.c, v6.8 and
+mainline). The pin timing at the chip is to be confirmed on the first board.
+
+The sequence ends with both lines de-asserted (both pins high), which is also
+what closing the port does: the close then changes nothing, and every step
+after the reset release moves one line only, so no transistor can conduct for
+a moment and reset the MCU out of the bootloader again. The next program that
+opens the port (cc2340-bsl) asserts both lines in one request (driver).
 
     sbl_enter.py /dev/ttyUSB0            # enter bootloader
     sbl_enter.py /dev/ttyUSB0 --reset    # plain reset (normal boot)
@@ -35,8 +46,9 @@ import serial
 
 DTR = termios.TIOCM_DTR
 RTS = termios.TIOCM_RTS
-# "asserted" (bit set) drives the CP2102N pin LOW.
-IDLE = DTR | RTS   # both pins low  -> Q5, Q6 off
+# "asserted" (bit set) drives the bridge (CH340K) pin LOW.
+IDLE = DTR | RTS   # both pins low  -> Q5, Q6 off (state right after opening the port)
+REST = 0           # both pins high -> Q5, Q6 off (state after closing the port)
 RESET = RTS        # ~DTR high, ~RTS low -> Q5 on -> ccRESET low
 FLASH = DTR        # ~RTS high, ~DTR low -> Q6 on -> ccFLASH low
 
@@ -51,7 +63,9 @@ def main() -> int:
     ap.add_argument("--reset", action="store_true", help="plain reset, do not enter the bootloader")
     ap.add_argument("--check", action="store_true", help="send SBL sync afterwards and report the ACK")
     ap.add_argument("--baud", type=int, default=115200, help="baud for --check (default 115200)")
-    ap.add_argument("--hold-ms", type=int, default=100, help="how long ccFLASH stays low after reset release")
+    ap.add_argument("--hold-ms", type=int, default=300,
+                    help="how long ccFLASH stays low after reset release (reset rises through R16 100k "
+                         "and the capacitor inside the module)")
     args = ap.parse_args()
 
     s = serial.Serial(args.port, args.baud, timeout=0.1)
@@ -62,12 +76,12 @@ def main() -> int:
         set_lines(fd, RESET)
         time.sleep(0.05)
         if args.reset:
-            set_lines(fd, IDLE)
+            set_lines(fd, REST)             # RTS released only: reset rises, ccFLASH untouched
             print(f"sbl_enter: reset pulsed on {args.port}", file=sys.stderr)
             return 0
         set_lines(fd, FLASH)            # one request: reset released + ccFLASH low
         time.sleep(args.hold_ms / 1000.0)
-        set_lines(fd, IDLE)
+        set_lines(fd, REST)                 # DTR released only: ccFLASH rises
         print(f"sbl_enter: bootloader entry sequence sent on {args.port}", file=sys.stderr)
         if not args.check:
             return 0
@@ -84,7 +98,7 @@ def main() -> int:
         print(f"sbl_enter: no SBL ACK (got {got!r}); CCFG pin trigger not enabled on this device?", file=sys.stderr)
         return 2
     finally:
-        # Closing drops both lines together (one SET_MHS), i.e. back to idle.
+        # Both lines are already de-asserted: closing changes nothing.
         s.close()
 
 

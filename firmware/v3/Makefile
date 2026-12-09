@@ -1,4 +1,4 @@
-# oroc_v2 firmware — FreeRTOS + TI Arm Clang + SysConfig.
+# oroc_v3 firmware — FreeRTOS + TI Arm Clang + SysConfig.
 # Driven by build.sh (resolves TICLANG_ARMCOMPILER / TI_SDK_DIR / SYSCONFIG_TOOL).
 
 TI_SDK_DIR           ?= $(HOME)/ti/simplelink-lowpower-f3-sdk

@@ -2,6 +2,7 @@
 """Check the BOM against the LCSC parts JLC will pick: value, package, orientation, stock.
 
     python3 tools/pcbgen/jlc_verify.py [--refresh] [--no-stock]
+    python3 tools/pcbgen/jlc_verify.py --sync-db      # only bring jlcpcb/project.db in line with the board
 
 For every fitted part with an LCSC code the EasyEDA catalogue record of that part is fetched
 (easyeda2kicad's API client; cached in ~/.cache/oroc_v2-easyeda/, --refresh re-downloads):
@@ -44,6 +45,11 @@ ORIGIN_OK = 0.15                      # mm between JLC's part centre and what fa
 MPN_OF = {
     'J1': 'PZ2.54-0102P-H25', 'J2': 'PZ2.54-0102P-H25',
     'J5': 'KH-IPEX-K501-29',
+}
+# Per-footprint KiCad->EasyEDA pad-number remaps where pad '1' has a different pin function in EasyEDA.
+# Without this, best_fit matches KiCad pad '1' (SIG) to EasyEDA pad '1' (rear GND) on U.FL C411563!
+PAD_MAP = {
+    'oroc_v3:U.FL_KH-IPEX-K501-29': {'1': '4'},
 }
 
 _SI = {'p': 1e-12, 'n': 1e-9, 'u': 1e-6, 'µ': 1e-6, 'm': 1e-3, 'k': 1e3, 'K': 1e3, 'M': 1e6, 'G': 1e9}
@@ -200,27 +206,87 @@ def best_fit(ki, ee):
 PLUGIN_DB = os.path.join(os.path.dirname(PCB_FILE), 'jlcpcb', 'project.db')
 
 
+def _plugin_flags(c):
+    """Expected (exclude_from_bom, exclude_from_pos) flags for a schematic component in jlcpcb/project.db."""
+    lcsc = c.fields.get('LCSC', '').strip()
+    no_bom = 1 if (c.dnp or c.exclude_from_bom) else 0
+    no_pos = 1 if (no_bom or not lcsc) else 0
+    return no_bom, no_pos
+
+
 def plugin_db_problems(nl):
-    """The KiCad JLCPCB-tools plugin (Bouni) keeps its own LCSC number per reference in
-    jlcpcb/project.db and, with its 'LCSC number priority' setting off (the default), keeps
-    that number when only the board's LCSC field changes.  Its BOM then orders the old part
-    while the board shows the new one.  Report every reference where the two differ."""
+    """The KiCad JLCPCB-tools plugin (Bouni) keeps its own LCSC number and exclude flags per
+    reference in jlcpcb/project.db and, with its 'LCSC number priority' setting off (the default),
+    keeps that number when only the board's LCSC field changes.  Its BOM then orders the old part
+    while the board shows the new one.  Report every reference where the two differ in LCSC number,
+    value, footprint or BOM/POS exclude flags, and every row that is missing or left over."""
     if not os.path.exists(PLUGIN_DB):
         return []
     import sqlite3
     out = []
     with sqlite3.connect(PLUGIN_DB) as con:
-        for ref, lcsc in con.execute('select reference, lcsc from part_info'):
-            want = nl.components[ref].fields.get('LCSC', '').strip() if ref in nl.components else None
-            if want is not None and (lcsc or '') != want:
+        seen = set()
+        for ref, value, fp, lcsc, ex_bom, ex_pos in con.execute(
+                'select reference, value, footprint, lcsc, exclude_from_bom, exclude_from_pos from part_info'):
+            seen.add(ref)
+            if ref not in nl.components:
+                out.append('%s: in the plugin db, not on the board' % ref)
+                continue
+            c = nl.components[ref]
+            want = c.fields.get('LCSC', '').strip()
+            want_bom, want_pos = _plugin_flags(c)
+            if (lcsc or '') != want:
                 out.append('%s: plugin db %s, board %s' % (ref, lcsc or '-', want or '-'))
+            elif (value, fp) != (c.value, c.footprint.split(':')[-1]):
+                out.append('%s: plugin db %s / %s, board %s / %s' % (ref, value, fp, c.value, c.footprint.split(':')[-1]))
+            elif (int(ex_bom or 0), int(ex_pos or 0)) != (want_bom, want_pos):
+                out.append('%s: plugin db exclude_bom/pos=%d/%d, board=%d/%d' % (
+                    ref, int(ex_bom or 0), int(ex_pos or 0), want_bom, want_pos))
+        for ref in sorted(set(nl.components) - seen):
+            out.append('%s: on the board, not in the plugin db' % ref)
     return out
+
+
+def sync_plugin_db(nl):
+    """Make jlcpcb/project.db (the JLCPCB-tools plugin's own table) say what the board says: one row per
+    component with its value, footprint, LCSC number and BOM/POS exclude flags (including DNP); rows of
+    parts that no longer exist are removed."""
+    import sqlite3
+    if not os.path.exists(PLUGIN_DB):
+        print('jlc_verify: no %s, nothing to sync' % PLUGIN_DB)
+        return 0
+    n_new = n_upd = n_del = 0
+    with sqlite3.connect(PLUGIN_DB) as con:
+        have = {r[0]: r for r in con.execute(
+            'select reference, value, footprint, lcsc, exclude_from_bom, exclude_from_pos from part_info')}
+        for ref in sorted(set(have) - set(nl.components)):
+            con.execute('delete from part_info where reference = ?', (ref,))
+            n_del += 1
+        for ref, c in sorted(nl.components.items()):
+            lcsc = c.fields.get('LCSC', '').strip()
+            fp = c.footprint.split(':')[-1]
+            no_bom, no_pos = _plugin_flags(c)
+            if ref not in have:
+                con.execute('insert into part_info (reference, value, footprint, lcsc, stock, exclude_from_bom, '
+                            'exclude_from_pos) values (?, ?, ?, ?, ?, ?, ?)', (ref, c.value, fp, lcsc, '', no_bom, no_pos))
+                n_new += 1
+            elif (have[ref][1], have[ref][2], have[ref][3] or '', int(have[ref][4] or 0), int(have[ref][5] or 0)) != (
+                    c.value, fp, lcsc, no_bom, no_pos):
+                con.execute('update part_info set value = ?, footprint = ?, lcsc = ?, exclude_from_bom = ?, '
+                            'exclude_from_pos = ? where reference = ?',
+                            (c.value, fp, lcsc, no_bom, no_pos, ref))
+                n_upd += 1
+        con.commit()
+    print('jlc_verify: %s: %d added, %d updated, %d removed' % (os.path.relpath(PLUGIN_DB), n_new, n_upd, n_del))
+    return 0
 
 
 def main(argv=None):
     args = argv if argv is not None else sys.argv[1:]
     refresh, check_stock = '--refresh' in args, '--no-stock' not in args
     nl = N.export()
+    if '--sync-db' in args:
+        return sync_plugin_db(nl)
     doc = parse(open(PCB_FILE).read())
     nodes = {}
     for fp in findall(doc, 'footprint'):
@@ -251,7 +317,11 @@ def main(argv=None):
             continue
         mpn, cat_value, part_class = catalogue(data)
         jlc, stock = (jlc_availability(lcsc), lcsc_stock(lcsc)) if check_stock else (None, None)
-        offset, rms, origin = best_fit(kicad_pads(nodes[refs[0]]), ee)
+        ki = kicad_pads(nodes[refs[0]])
+        if footprint in PAD_MAP:
+            pm = PAD_MAP[footprint]
+            ki = {pm.get(k, k): v for k, v in ki.items()}
+        offset, rms, origin = best_fit(ki, ee)
         notes = []
         vp = value_problem(refs[0], value, mpn, cat_value)
         if vp:
@@ -281,9 +351,9 @@ def main(argv=None):
     stale = plugin_db_problems(nl)
     if stale:
         bad += len(stale)
-        print('jlc_verify: jlcpcb/project.db (JLCPCB-tools plugin) disagrees with the board on %d part(s) -- '
-              'the plugin would order the OLD numbers.  Turn on "LCSC number priority" in its settings, or delete '
-              'jlcpcb/project.db and let the plugin rebuild it:' % len(stale))
+        print('jlc_verify: jlcpcb/project.db (JLCPCB-tools plugin) disagrees with the board on %d part(s).  '
+              'Run jlc_verify.py --sync-db.  (Order from fab/ in any case: the plugin\'s own placement file '
+              'has other rotations.):' % len(stale))
         for line in stale:
             print('   ' + line)
     print('jlc_verify: %s' % ('OK' if not bad else '%d problem(s)' % bad))

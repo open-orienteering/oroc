@@ -32,8 +32,8 @@ uint16_t battery_mv(void)
 	if (ADC_convert(s_adc, &raw) != ADC_STATUS_SUCCESS) {
 		return 0;
 	}
-	/* CC2340 ADC: 12-bit, VDDS reference ≈ 3300 mV. */
-	uint32_t vadc_mv = ((uint32_t)raw * 3300u) / 4095u;
+	/* Apply TI factory gain trim via ADC_convertToMicroVolts() (VDDS ref = 3300 mV). */
+	uint32_t vadc_mv = (ADC_convertToMicroVolts(s_adc, raw) + 500u) / 1000u;
 	/* Divider in kΩ: mV * 14700 fits in 32 bits (mV * 14 700 000 did not). */
 	uint32_t vbat;
 	if (OROC_VBAT_CAL_MV != 0u && OROC_VBAT_CAL_ADC_MV != 0u) {
@@ -49,12 +49,6 @@ uint16_t battery_mv(void)
 bool battery_vbus_present(void)
 {
 	return GPIO_read(CONFIG_GPIO_VBUS_DET) != 0;
-}
-
-bool battery_usb_sel_mcu(void)
-{
-	/* oroc_v3 has a single MCU-only USB-C port (no USB mux / SW2). */
-	return true;
 }
 
 /*
@@ -83,6 +77,7 @@ void battery_adc_sweep(void)
 		ADCSetAdjustmentOffset(ADC_VDDS_REFERENCE);
 		ADCSetSequence(ADC_SEQUENCE_SINGLE);
 		ADCSetTriggerSource(ADC_TRIGGER_SOURCE_SOFTWARE);
+		ADCIncreaseComparatorSettlingTime();  /* TI erratum ADC_09 */
 		ADCClearInterrupt(0xFFFFFFFF);
 		ADCEnableConversion();
 		ADCStartConversion();
@@ -101,8 +96,7 @@ void battery_adc_sweep(void)
 
 void battery_print(void)
 {
-	printf("vbat=%u mV  vbus=%d  usb_sel=%s\n",
+	printf("vbat=%u mV  vbus=%d\n",
 	       battery_mv(),
-	       (int)battery_vbus_present(),
-	       battery_usb_sel_mcu() ? "MCU" : "modem");
+	       (int)battery_vbus_present());
 }
