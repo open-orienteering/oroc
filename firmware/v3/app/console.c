@@ -51,15 +51,15 @@ static const help_entry_t s_help[] = {
 	  "selftest        runs in the app task; prints PASS/FAIL per item and\n"
 	  "                chirps the buzzer. Ends with the boot or error pattern.\n" },
 	{ "vbat", "battery voltage from the ADC divider",
-	  "vbat            VBAT (TP1) in mV + percent estimate, VBUS present?\n"
-	  "vbat raw        ADC sweep: raw counts for several samples (calibration)\n" },
+	  "vbat            VBAT (TP1) in mV, VBUS present?\n"
+	  "vbat raw        ADC sweep: raw counts for all 16 ADC channels (calibration)\n" },
 	{ "pins", "live level of the digital inputs",
-	  "pins            hall (1 = magnet), modem STATUS, VBUS detect, USB_SEL\n" },
+	  "pins            hall (1 = magnet), modem STATUS, VBUS detect\n" },
 	{ "beep", "drive the buzzer",
 	  "beep            2700 Hz for 100 ms\n"
-	  "beep <hz> [ms]  single tone (e.g. beep 3200 200)\n"
+	  "beep <hz> [ms]  single tone (e.g. beep 3200 200), 500 ms at most\n"
 	  "beep sweep      1.5-4 kHz sweep in 100 Hz steps to find the resonance\n" },
-	{ "acc", "LIS2DE12 accelerometer: read, watch, set shake threshold",
+	{ "acc", "LIS2DH12 accelerometer: read, watch, set shake threshold",
 	  "acc             one XYZ sample in mg + INT1 count + chip-ok flag\n"
 	  "                (flat on the table: z ~ +-1000, x,y ~ 0)\n"
 	  "acc watch [s]   stream XYZ at 5 Hz for s seconds (default 10);\n"
@@ -91,7 +91,7 @@ static const help_entry_t s_help[] = {
 	  "rx raw on|off   also hex-dump every received frame\n" },
 	{ "chan", "SRR channel", "chan red|blue   select the SRR channel (saved with cfg save)\n" },
 	{ "ack", "answer punches with an ACK frame", "ack on|off      (saved with cfg save)\n" },
-	{ "txtest", "transmit a test frame every second", "txtest on|off   for range / spectrum checks\n" },
+	{ "txtest", "transmit a test frame every 2 seconds", "txtest on|off   for range / spectrum checks\n" },
 	{ "power", "force a power mode",
 	  "power idle      stop radio, allow standby\n"
 	  "power rx        same as rx on\n"
@@ -100,22 +100,24 @@ static const help_entry_t s_help[] = {
 	  "                debug: force the TI power policy (standby) on/off\n"
 	  "                until the next mode change\n" },
 	{ "sleep", "go to IDLE standby now", "sleep           wake sources: shake, magnet, VBUS, console RX\n" },
-	{ "modem", "SIM7080G LTE-M modem",
-	  "modem on|off        power via PWRKEY/STATUS (modem keeps running\n"
-	  "                    across MCU resets and flashes)\n"
+	{ "modem", "A7683E LTE Cat-1 modem",
+	  "modem on|off        supply switch + PWRKEY/STATUS (a plain MCU reset runs\n"
+	  "                    PWRKEY shutdown; flashing cuts VBAT_MODEM — run 'modem off'\n"
+	  "                    before flashing)\n"
 	  "modem at <cmd>      one AT command, prints the reply (e.g.\n"
 	  "                    AT+CSQ, AT+CEREG?, AT+COPS?, AT+CPSI?)\n"
-	  "modem test          full attach script: CPIN, LTE-M only, APN,\n"
+	  "modem test          full attach script: CPIN, LTE only, APN,\n"
 	  "                    wait CEREG 1/5, activate PDP (~45 s cold)\n"
 	  "modem dns [name] [server]\n"
 	  "                    UDP round trip: DNS A query (default\n"
 	  "                    example.com via 8.8.8.8), prints answer + RTT;\n"
 	  "                    reuses an active PDP, leaves the modem on\n"
+	  "                    (off again if it never answered AT)\n"
 	  "modem scan [eu] [watch [s]]\n"
-	  "                    scan visible Cat-M1 operators (AT+COPS=?), register\n"
+	  "                    scan visible LTE operators (AT+COPS=?), register\n"
 	  "                    on each and read RSRP/RSRQ/RSSI via AT+CPSI?,\n"
-	  "                    then restore AT+COPS=0. 'eu' narrows to EU bands\n"
-	  "                    (1,3,8,20,28) for a faster scan (~20 s vs ~45 s).\n"
+	  "                    then restore AT+COPS=0. 'eu' is accepted for v2\n"
+	  "                    scripts and changes nothing on the A7683E.\n"
 	  "                    'watch [s]' repeats (default 5 s gap) until\n"
 	  "                    'modem scan stop'. RSRP: -80 great, -100 ok, -115 weak.\n"
 	  "modem send          attach + UDP JSON of the latest punch to\n"
@@ -238,7 +240,7 @@ static void handle_line(char *line)
 	if (!strcmp(tok, "help") || !strcmp(tok, "?")) {
 		cmd_help(strtok(NULL, " \t"));
 	} else if (!strcmp(tok, "info")) {
-		printf("oroc_v2 fw  mode=%s ch=%s ack=%d\n",
+		printf("oroc_v3 fw  mode=%s ch=%s ack=%d\n",
 		       power_mode() == POWER_RX ? "RX" : (power_mode() == POWER_MODEM ? "MODEM" : "IDLE"),
 		       radio_srr_channel() ? "BLUE" : "RED",
 		       (int)radio_srr_ack());
@@ -254,10 +256,9 @@ static void handle_line(char *line)
 			battery_print();
 		}
 	} else if (!strcmp(tok, "pins")) {
-		printf("hall=%d status=%d vbus=%d usb_sel=%s\n",
+		printf("hall=%d status=%d vbus=%d\n",
 		       (int)hall_active(), (int)modem_status(),
-		       (int)battery_vbus_present(),
-		       battery_usb_sel_mcu() ? "MCU" : "modem");
+		       (int)battery_vbus_present());
 	} else if (!strcmp(tok, "beep")) {
 		char *a1 = strtok(NULL, " \t");
 		if (a1 && !strcmp(a1, "sweep")) {

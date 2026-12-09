@@ -54,4 +54,7 @@ typedef struct {
 bool app_post_event(const app_event_t *ev);
 bool app_post_event_from_isr(const app_event_t *ev);
 
+/* Fatal error, any context: modem switch open, RTT text, reset after ~0.5 s (main.c). */
+void app_fatal(const char *what, const char *detail);
+
 #endif /* OROC_APP_EVENTS_H */

@@ -69,6 +69,10 @@ void ext_flash_init(void)
 	xfer(h, &dpd, &dummy, 1);
 
 	SPI_close(h);
+	/* SPI_close() reverts SCLK/PICO/POCI to floating inputs; park them for <1 uA DPD standby. */
+	GPIO_setConfig(CONFIG_GPIO_SPI_FLASH_SCLK, GPIO_CFG_OUT_STD | GPIO_CFG_OUT_LOW);
+	GPIO_setConfig(CONFIG_GPIO_SPI_FLASH_PICO, GPIO_CFG_OUT_STD | GPIO_CFG_OUT_LOW);
+	GPIO_setConfig(CONFIG_GPIO_SPI_FLASH_POCI, GPIO_CFG_IN_PD);
 }
 
 bool ext_flash_ok(void)

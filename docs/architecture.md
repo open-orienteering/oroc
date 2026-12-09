@@ -67,23 +67,30 @@ life) feed the board through a low-quiescent-current power path:
 1. **Reverse-polarity & USB-disconnect switch:** Back-to-back `AO3401A`
    P-MOSFETs (`Q1`/`Q2`) protect against reversed cells and completely isolate
    the battery pack whenever 5 V `VBUS` is plugged into USB-C (Schottky `D1`
-   `B5819W` supplies `VBAT` from `VBUS` instead). When running on battery, the
-   switch path draws only ~6 µA in `v2` and **~0.6 µA** in `v3` (`R1` raised
-   from 1 MΩ to 10 MΩ).
+   — `B5819W` in `v2`, ultra-low-leakage ROHM `RB168MM-40TR` in `v3` — supplies
+   `VBAT` from `VBUS` instead). Both revisions use `R1 = 1 MΩ` (~6 µA on
+   battery); `v3` upgrades the USB detector `Q3` to an `MMBT3904` with a
+   `4.7 kΩ + 1 kΩ / 1 kΩ` divider (switching around 3.96 V at 25 °C) so the
+   battery reconnects cleanly before the buck drops out on USB unplug.
 2. **Modem buck rail (`+3V8`):** A **TI `TPS62902RPJR`** high-efficiency buck
    converter (3–17 V in, 2 A out, auto PFM/PWM) steps `VBAT` down to **3.8 V**
    (`v2`, VSET mode) or **3.90 V** (`v3`, external feedback using Basic
    resistors, giving 0.5 V margin above the `A7683E` 3.4 V UVLO). A 2-pin
-   jumper header `J2` (`I_MEAS`) breaks this rail so an ammeter can measure
-   total downstream current cleanly.
+   jumper header `J2` (`I_MEAS`) breaks this rail for bench current
+   measurement (`v3` adds a cuttable copper bridge `JP1` across `J2` so boards
+   work out of the box without a shunt).
 3. **3.3 V logic rail (`+3.3V`):** An **`XC6206P332MR`** LDO (1 µA quiescent
    current) drops `+3V8` to 3.3 V for the MCU, accelerometer, Hall switch, and
    (`v3`) external SPI NOR flash.
-4. **USB-only domain (`+3V3_USB`):** Powered strictly from `VBUS` so the
-   USB-UART bridge draws **0 µA** from the batteries when unplugged.
+4. **USB-only domain (`+3V3_USB`):** Powered strictly from `VBUS` (`U12`
+   `MCP1703T-3302E/CB` in `v3`, 16 V rated to survive USB hot-plug ringing) so
+   the USB-UART bridge draws **0 µA** from the batteries when unplugged.
 5. **Modem rail gating (`v3`):** A high-side `AO3401A` soft-start load switch
-   (`Q11`/`Q12`, ~3 ms ramp via `C22`/`R39`) completely disconnects `VBAT_MODEM`
-   between events so modem standby leakage drops to ~0 µA.
+   (`Q11`/`Q12`, `C22`/`C29` 2× 1 µF → ~18 ms gate ramp, ~1 A inrush)
+   disconnects `VBAT_MODEM` between events so modem standby leakage drops to
+   ~0 µA, paired with an active discharge path (`Q13` `2N7002` + `R27` 100 Ω on
+   `DIO7`) that pulls `VBAT_MODEM` below 100 mV for 2.5 s after power-off per
+   SIMCom's power-cycling requirement.
 
 ### Power budget overview
 

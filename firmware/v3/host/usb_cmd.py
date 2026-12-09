@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-One-shot console command over the USB serial port (CP2102N).
+One-shot console command over the USB serial port (CH340K).
 
     host/usb_cmd.py "vbat"                 # send, print reply for 1.5 s
     host/usb_cmd.py "modem test" -t 90     # longer wait
@@ -60,7 +60,7 @@ def main() -> int:
 
     port = args.port or find_port()
     if not port:
-        print("usb_cmd: no /dev/ttyUSB* found (board on USB? SW2 in MCU position?)", file=sys.stderr)
+        print("usb_cmd: no /dev/ttyUSB* found (board on USB?)", file=sys.stderr)
         return 1
 
     fd = open_port(port, args.baud)

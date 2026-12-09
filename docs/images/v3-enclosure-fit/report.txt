@@ -1,0 +1,95 @@
+====================================================================================================
+oroc_v3 PCB  vs  Kradex ZP120.80.45 enclosure - 3D fit check   (2026-12-09 11:06)
+board    : /home/marcus/kicad/oroc_v3/oroc_v3.kicad_pcb
+enclosure: /home/marcus/kicad/oroc_v3/tools/enclosure/models/ZP120_80_45.step
+           Kradex official STEP "ZP120.80.45U_STP.STEP" (SolidWorks export 2023-01-25): base ZP120.80 30U TM (with flanges), plain cover ZP120.80.15, 4 brass inserts; no gasket, no screws. Ordered ZP120.80.45SUb TM ASA uses the same base drawing; its cover 15Sb differs only at the rim (cast PU gasket in the groove, outer rim 1 mm longer) - ceiling planes and inner skirt are identical in the Kradex drawings.
+----------------------------------------------------------------------------------------------------
+BOARD (from .kicad_pcb): outline x 80.00..170.00 y 61.00..130.00 = 90.00 x 69.00 mm, 1.60 thick
+  mounting holes d3.50 at (87.5,65.5) (87.5,125.5) (162.5,65.5) (162.5,125.5) -> pitch 75.00 x 60.00; other holes: d4.5(102.2,77.2) d4.5(102.2,122.8)
+  BT1 at (102.200, 100.000) rot 180
+  U6  at (160.250, 95.500) rot -90
+  U7  at (135.200, 102.500) rot -90
+  J3  at (146.900, 65.581) rot 180
+  J6  at (132.000, 70.000) rot 180
+  BZ1 at (119.000, 66.800) rot -90
+  J5  at (140.150, 119.650) rot 180
+ENCLOSURE (measured on the STEP B-rep; frame: X short axis, Y long axis, Z up, model units mm):
+  outer 81.54 x 151.54 (with flanges) x 45.17 high; floor 3.01 thick; wall draft 1.50 deg
+  cavity between walls : 72.93 x 112.93 at PCB level, 74.10 x 114.10 at the base rim   (claim 94.1 x 70.93: see below)
+  between corner posts : 92.93 (long axis) at PCB level, 94.10 at the rim              (claim 94.1 -> true only at the rim)
+  lid inner skirt      : 70.93 x 110.93 clear, starts 26.08 above floor                 (this is the "70.93" of the claim)
+  floor -> lid ceiling : 38.04 (central panel), 39.14 (outer band)                     (claim 38.05: OK)
+  PCB bosses (4)       : d6.50 at base / d6.19 at top, pilot d3.18 x 6.02 deep (blind), height 6.02, pitch 75.00 x 60.00   (claims 6.5 / 3.2 / 6.0 / 75x60: OK)
+  spare bosses (4)     : d7.50, same height 6.02, with 16 x 2 mm ribs, at enclosure (X,Y) (0,-50) (30,-0) (-30,0) (0,50) -> the PCB also rests on these
+  PCB top -> ceiling 30.42 (claim 30.45); PCB top -> lid skirt tip 18.46
+----------------------------------------------------------------------------------------------------
+ASSEMBLY: orientation A (board +X edge -> enclosure +Y end, board top edge y=61.0 -> enclosure -X wall); PCB bottom on boss tops
+CLEARANCES (mm; PASS = still >= 0.5 mm (Kradex tolerance) after +/-0.25 mm board play; MARGINAL = positive but less; FAIL = <= 0)
+  PASS      boss pitch 75.00 x 60.00 vs hole pitch 75.00 x 60.00                    0.00 mm        max hole-centre to boss-centre offset 0.000
+  PASS      hole d3.50 vs pilot d3.18 / boss top d6.19                              1.34 mm        support ring 1.34 wide (1.09 with play); hole 0.32 larger than pilot; screw: see notes
+  PASS      PCB edge top (y=61.0) -> wall/post                                      1.15 mm        min = R3 corner fillet (wall/post junction) at board corner; straight out 1.96 (side wall); with +/-0.25 play 0.80
+  PASS      PCB edge bottom (y=130.0) -> wall/post                                  1.15 mm        min = R3 corner fillet (wall/post junction) at board corner; straight out 1.96 (side wall); with +/-0.25 play 0.80
+  PASS      PCB edge left (x=80.0) -> wall/post                                     1.15 mm        min = R3 corner fillet (wall/post junction) at board corner; straight out 1.46 (posts) .. 11.46 (end bay); with +/-0.25 play 0.80
+  PASS      PCB edge right (x=170.0) -> wall/post                                   1.15 mm        min = R3 corner fillet (wall/post junction) at board corner; straight out 1.46 (posts) .. 11.46 (end bay); with +/-0.25 play 0.80
+  PASS      J3 overhang 0.49 mm beyond top edge -> end wall                         1.49 mm        straight ahead of the tip
+  PASS      J3 overhang -> nearest wall/post (3D)                                   1.49 mm        board x=142.4 y=59.0 h=-0.9; sideways from the overhang corners 63.52/19.72; with play 1.24
+  PASS      J3 overhang -> nearest plastic anywhere                                 1.49 mm        board x=142.4 y=59.0 h=-0.9
+  PASS      J3 overhang -> lid                                                      15.21 mm       
+  PASS      U6 overhang 5.13 mm beyond right edge -> end wall                       6.37 mm        straight ahead of the tip
+  PASS      U6 overhang -> nearest wall/post (3D)                                   6.37 mm        board x=181.5 y=103.3 h=-0.2; sideways from the overhang corners 9.74/19.22; with play 6.12
+  MARGINAL  U6 overhang -> nearest plastic anywhere (RF, not mechanical)            1.59 mm        no clash, but a boss/rib top is 1.59 mm under the overhang (board x=175.1 y=103.3 h=-1.6): not free air for a PCB antenna
+  PASS      U6 overhang -> lid                                                      17.20 mm       
+  PASS      U6 keep-out zone y 84.7..106.3 extended over the overhang -> wall/post  6.37 mm        board x=181.5 y=106.3 h=-0.2
+  PASS      USB-C zone: PCB edge top (y=61.0), x 142.4..151.4, h 0..3.3 -> wall     2.00 mm        closest at PCB-top level (2.00); 2.09 at h=3.3 (draft); with play 1.75
+  PASS      J3 shell as placed now (front 60.51, +0.49 mm vs edge) -> wall          1.51 mm        with play 1.26
+  PASS      J3 shell protruding 0.49 mm beyond the edge (planned) -> wall           1.51 mm        margin with +/-0.25 play: 1.26 mm
+  PASS      J3 exported 3D model vs footprint-seated shell                          dy +0.00 dz +0.00 model agrees with footprint
+  PASS      CR123A cell top (18.5 above PCB top) -> lid ceiling                     11.92 mm       ASSUMED 1.5 mm cradle; 3D min to lid 6.17; still PASS if cells sat 3 mm higher
+  PASS      tallest fitted part with a 3D model: J3 (3.25 above PCB top) -> lid     28.27 mm       3D min 15.21. 
+  PASS      tallest DNP part: J2 (8.54 above PCB top) -> lid                        21.88 mm       3D min 16.75. 
+  PASS      BT1 pins (2.0 mm below PCB) -> floor / bosses                           4.02 mm        boss height 6.02 - 2.0 = 4.02 to floor; nearest plastic board x=121.9 y=109.1 h=-7.6
+  PASS      J1 (DNP) pins 1.40 below PCB -> floor / bosses                          4.62 mm        
+  PASS      J2 (DNP) pins 1.40 below PCB -> floor / bosses                          4.62 mm        
+  INFO      holes/THT pads lying on a boss or rib top (PCB rests there)             J6[NPTH], TP13.1[DNP], TP20.1[DNP], TP21.1[DNP] nothing may protrude below the PCB at these pads
+  PASS      PCB screw head room: hole centre -> nearest fitted part                 3.90 mm        Q5 near hole (162.5, 65.5): a pan head up to d7.3 clears it
+  PASS      zip-tie path under PCB between the d4.5 holes                           6.02 mm        no boss/rib in a 4 mm wide strip between the holes
+  PASS      J5 U.FL: mated plug (d3.2 x 2.5) -> lid / wall                          27.92 mm       wall 10.8 mm away; nearest part >0.5 mm tall: C14 at 3.2 mm (h 0.5); free 8 mm cable exits (board axes): -x +y +x+y +x-y -x+y -x-y
+  FAIL      USB-C plug usable with board installed?                                 1.51 mm        NO (expected): 1.51 mm from shell mouth to a 3.90 mm thick wall; a plug needs >= 26.6 mm in line (6.65 shell + overmold); even through a cut-out the mouth is 5.42 mm behind the outer face
+  FAIL      SIM card insert/remove with board installed?                            3.90 mm        NO (expected): card slot (side facing the top edge, ASSUMED opposite the contact row; mouth at 62.90 from 3D model bbox) has 3.90 mm to the wall; a nano-SIM is 12.3 x 8.8 mm
+----------------------------------------------------------------------------------------------------
+INTERFERENCE (boolean common volume of each of 107 bodies - PCB slab, 100 component models, 6 stand-ins - with base, lid, brass inserts; 112 booleans):
+  no intersection: every common volume is 0 (PCB only touches the 8 boss tops).
+OTHER ORIENTATION (B, rotated 180 deg): also works - the enclosure is 180-deg symmetric inside; min PCB edge gap 1.15 (with play 0.80) vs 1.15 (0.80) here; J3 overhang -> wall/post 1.49 vs 1.49, end wall 1.49 vs 1.49; U6 overhang -> wall/post 6.37 vs 6.37, end wall 6.37 vs 6.37; USB-C edge gap 2.00 vs 2.00
+----------------------------------------------------------------------------------------------------
+3D MODELS: 125 footprints, 100 with a solid in the STEP export. Not exported:
+  BT1 (BAT-TH_BH-123A-A5BJ004): VRML placeholder box only (BAT-TH_BH-123A-A5BJ004.wrl), no STEP -> not exported
+  J4 (Tag-Connect_TC2030-IDC-FP_2x03_P1.27mm_Vertical): footprint has no 3D model
+  JP1 (SolderJumper-2_P1.3mm_Bridged_Pad1.0x1.5mm): footprint has no 3D model
+  TP1[DNP] ... TP9[DNP] (22) (TestPin_1x01_P2.54mm): footprint has no 3D model
+  important parts: BT1=NO MODEL, U6=model, U7=model, J3=model, J6=model, BZ1=model, J5=model
+  stand-ins added:
+    CR123A cell 1                cylinder d17.0 x 34.5, axis 10.00 above PCB top (ASSUMED 1.5 mm cradle)
+    CR123A cell 2                cylinder d17.0 x 34.5, axis 10.00 above PCB top (ASSUMED 1.5 mm cradle)
+    BT1 holder body              box 43.0 x 36.4 x 15.1 (silk outline x datasheet height)
+    BT1 pins                     4 x d1.1, 2.0 mm below PCB (ASSUMED protrusion)
+    J3 shell (footprint-seated)  box 8.94 x 7.90 x 3.25 placed from the leg pads (front = front legs + 2.60)
+    J5 mated U.FL plug           cylinder d3.2 x 2.5 above PCB (ASSUMED plug envelope)
+----------------------------------------------------------------------------------------------------
+NOTES
+  - MEASURED on 3D models: all enclosure numbers, all gaps, interference. FROM DRAWING/DATASHEET: holder height 15.1, pin width, USB-C plug length. ASSUMED: cell cradle 1.5 mm, pin protrusion 2.0, U.FL plug envelope, play +/-0.25, SIM entry side.
+  - Enclosure model is the U TM variant (PC/ABS); SUb TM ASA lid rim/gasket differs, mould tolerance +/-0.5 mm on all Kradex dims; gasket compression may lift the lid a few 0.1 mm (more headroom, not less).
+  - PCB screws: pilot d3.18 x 6.02 deep blind hole. A d3.0 (M3 / 2.9) thread is thinner than the pilot and will not bite; use a ~d3.5 thread-forming screw, max 7.6 mm under the head (1.6 PCB + 6.0 hole): "M3x8" would bottom out.
+  - Lid inserts: bore d2.50 = M3 tap size (Kradex supplies M3x17/10 screws).
+  - U6: physical module overhang is 5.13 mm x 15.57 mm wide (board y 87.72..103.28); the y 84.7..106.3 figure is the copper keep-out, not the module. End bay between posts is 44.53 mm wide at module height (claim 45.1), tip -> end wall 6.37 (claim ~5.4).
+  - Board rests on 4 spare bosses + ribs as well as the 4 screw bosses; pads over them: J6, TP13, TP20, TP21. Keep these free of solder blobs/pins.
+  - BT1 datasheet pin length is 2.8 mm from the holder underside -> 1.2 mm below a 1.6 mm PCB (checked with the given 2.0).
+----------------------------------------------------------------------------------------------------
+IMAGES
+  /home/marcus/kicad/oroc_v3/docs/enclosure-fit/01_top_lid_off.png  top view of the PCB in the base, lid off, with the measured edge gaps
+  /home/marcus/kicad/oroc_v3/docs/enclosure-fit/02_perspective_lid_transparent.png  perspective view, lid in place but transparent, base translucent
+  /home/marcus/kicad/oroc_v3/docs/enclosure-fit/03_section_usbc_wall.png  section through the USB-C connector: PCB edge / shell to inner wall gap, now and planned
+  /home/marcus/kicad/oroc_v3/docs/enclosure-fit/04_section_antenna_overhang.png  section through the U6 antenna overhang: gap to end wall and to the spare boss below it
+  /home/marcus/kicad/oroc_v3/docs/enclosure-fit/05_top_antenna_bay.png  top close-up of the end bay: antenna overhang vs corner posts, end wall and the boss under it
+  /home/marcus/kicad/oroc_v3/docs/enclosure-fit/06_section_battery_lid.png  section across the CR123A cells with the lid closed: headroom, boss height, pin clearance
+----------------------------------------------------------------------------------------------------
+VERDICT: FITS  (31 checks: 27 PASS, 1 MARGINAL, 0 WARN, 2 FAIL of which 2 expected access limits; interference hits: 0)   [109 s]

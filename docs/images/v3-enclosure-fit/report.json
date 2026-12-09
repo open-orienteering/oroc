@@ -1,0 +1,1287 @@
+{
+ "board": "/home/marcus/kicad/oroc_v3/oroc_v3.kicad_pcb",
+ "orientation": "A",
+ "assumptions": {
+  "play": 0.25,
+  "mould_tol": 0.5,
+  "cell_d": 17.0,
+  "cell_len": 34.5,
+  "cell_seat": 1.5,
+  "holder_h": 15.1,
+  "holder_h_tol": 0.5,
+  "pin_protrusion": 2.0,
+  "pin_d": 1.1,
+  "usb_zone_half_w": 4.5,
+  "usb_zone_h": 3.3,
+  "usb_front_from_front_legs": 2.6,
+  "usb_len": 7.9,
+  "usb_shell_w": 8.94,
+  "usb_shell_h": 3.25,
+  "usb_future_protrusion": 0.49,
+  "usb_plug_len": 6.65,
+  "usb_plug_overmold": 20.0,
+  "sim_len": 12.3,
+  "sim_w": 8.8,
+  "ufl_plug_d": 3.2,
+  "ufl_plug_h": 2.5,
+  "ufl_cable_clear": 5.0
+ },
+ "results": {
+  "orient": "A",
+  "checks": [
+   {
+    "check": "PCB edge top (y=61.0) -> wall/post",
+    "value": 1.1467815604913907,
+    "status": "PASS",
+    "note": "min = R3 corner fillet (wall/post junction) at board corner; straight out 1.96 (side wall); with +/-0.25 play 0.80"
+   },
+   {
+    "check": "PCB edge bottom (y=130.0) -> wall/post",
+    "value": 1.146781560305134,
+    "status": "PASS",
+    "note": "min = R3 corner fillet (wall/post junction) at board corner; straight out 1.96 (side wall); with +/-0.25 play 0.80"
+   },
+   {
+    "check": "PCB edge left (x=80.0) -> wall/post",
+    "value": 1.1467815611534846,
+    "status": "PASS",
+    "note": "min = R3 corner fillet (wall/post junction) at board corner; straight out 1.46 (posts) .. 11.46 (end bay); with +/-0.25 play 0.80"
+   },
+   {
+    "check": "PCB edge right (x=170.0) -> wall/post",
+    "value": 1.146781560305134,
+    "status": "PASS",
+    "note": "min = R3 corner fillet (wall/post junction) at board corner; straight out 1.46 (posts) .. 11.46 (end bay); with +/-0.25 play 0.80"
+   },
+   {
+    "check": "J3 overhang 0.49 mm beyond top edge -> end wall",
+    "value": 1.4930968107065024,
+    "status": "PASS",
+    "note": "straight ahead of the tip"
+   },
+   {
+    "check": "J3 overhang -> nearest wall/post (3D)",
+    "value": 1.4923272312239513,
+    "status": "PASS",
+    "note": "board x=142.4 y=59.0 h=-0.9; sideways from the overhang corners 63.52/19.72; with play 1.24"
+   },
+   {
+    "check": "J3 overhang -> nearest plastic anywhere",
+    "value": 1.4923272312239513,
+    "status": "PASS",
+    "note": "board x=142.4 y=59.0 h=-0.9"
+   },
+   {
+    "check": "J3 overhang -> lid",
+    "value": 15.213232651584871,
+    "status": "PASS",
+    "note": ""
+   },
+   {
+    "check": "U6 overhang 5.13 mm beyond right edge -> end wall",
+    "value": 6.3745272936757305,
+    "status": "PASS",
+    "note": "straight ahead of the tip"
+   },
+   {
+    "check": "U6 overhang -> nearest wall/post (3D)",
+    "value": 6.37209495626035,
+    "status": "PASS",
+    "note": "board x=181.5 y=103.3 h=-0.2; sideways from the overhang corners 9.74/19.22; with play 6.12"
+   },
+   {
+    "check": "U6 overhang -> nearest plastic anywhere (RF, not mechanical)",
+    "value": 1.5912001000437925,
+    "status": "MARGINAL",
+    "note": "no clash, but a boss/rib top is 1.59 mm under the overhang (board x=175.1 y=103.3 h=-1.6): not free air for a PCB antenna"
+   },
+   {
+    "check": "U6 overhang -> lid",
+    "value": 17.195350787345063,
+    "status": "PASS",
+    "note": ""
+   },
+   {
+    "check": "U6 keep-out zone y 84.7..106.3 extended over the overhang -> wall/post",
+    "value": 6.37209495626035,
+    "status": "PASS",
+    "note": "board x=181.5 y=106.3 h=-0.2"
+   },
+   {
+    "check": "USB-C zone: PCB edge top (y=61.0), x 142.4..151.4, h 0..3.3 -> wall",
+    "value": 2.003813174629515,
+    "status": "PASS",
+    "note": "closest at PCB-top level (2.00); 2.09 at h=3.3 (draft); with play 1.75"
+   },
+   {
+    "check": "J3 shell as placed now (front 60.51, +0.49 mm vs edge) -> wall",
+    "value": 1.5144799126402215,
+    "status": "PASS",
+    "note": "with play 1.26"
+   },
+   {
+    "check": "J3 shell protruding 0.49 mm beyond the edge (planned) -> wall",
+    "value": 1.5139800829548349,
+    "status": "PASS",
+    "note": "margin with +/-0.25 play: 1.26 mm"
+   },
+   {
+    "check": "J3 exported 3D model vs footprint-seated shell",
+    "value": "dy +0.00 dz +0.00",
+    "status": "PASS",
+    "note": "model agrees with footprint"
+   },
+   {
+    "check": "CR123A cell top (18.5 above PCB top) -> lid ceiling",
+    "value": 11.917499899956198,
+    "status": "PASS",
+    "note": "ASSUMED 1.5 mm cradle; 3D min to lid 6.17; still PASS if cells sat 3 mm higher"
+   },
+   {
+    "check": "tallest fitted part with a 3D model: J3 (3.25 above PCB top) -> lid",
+    "value": 28.270799799956208,
+    "status": "PASS",
+    "note": "3D min 15.21. "
+   },
+   {
+    "check": "tallest DNP part: J2 (8.54 above PCB top) -> lid",
+    "value": 21.87629989995598,
+    "status": "PASS",
+    "note": "3D min 16.75. "
+   },
+   {
+    "check": "BT1 pins (2.0 mm below PCB) -> floor / bosses",
+    "value": 4.018000100043803,
+    "status": "PASS",
+    "note": "boss height 6.02 - 2.0 = 4.02 to floor; nearest plastic board x=121.9 y=109.1 h=-7.6"
+   },
+   {
+    "check": "J1 (DNP) pins 1.40 below PCB -> floor / bosses",
+    "value": 4.619200100043802,
+    "status": "PASS",
+    "note": ""
+   },
+   {
+    "check": "J2 (DNP) pins 1.40 below PCB -> floor / bosses",
+    "value": 4.619200100043802,
+    "status": "PASS",
+    "note": ""
+   },
+   {
+    "check": "holes/THT pads lying on a boss or rib top (PCB rests there)",
+    "value": "J6[NPTH], TP13.1[DNP], TP20.1[DNP], TP21.1[DNP]",
+    "status": "INFO",
+    "note": "nothing may protrude below the PCB at these pads"
+   },
+   {
+    "check": "PCB screw head room: hole centre -> nearest fitted part",
+    "value": 3.8999999000000116,
+    "status": "PASS",
+    "note": "Q5 near hole (162.5, 65.5): a pan head up to d7.3 clears it"
+   },
+   {
+    "check": "zip-tie path under PCB between the d4.5 holes",
+    "value": 6.01800020004676,
+    "status": "PASS",
+    "note": "no boss/rib in a 4 mm wide strip between the holes"
+   },
+   {
+    "check": "J5 U.FL: mated plug (d3.2 x 2.5) -> lid / wall",
+    "value": 27.917499899956205,
+    "status": "PASS",
+    "note": "wall 10.8 mm away; nearest part >0.5 mm tall: C14 at 3.2 mm (h 0.5); free 8 mm cable exits (board axes): -x +y +x+y +x-y -x+y -x-y"
+   },
+   {
+    "check": "USB-C plug usable with board installed?",
+    "value": 1.5144799126402215,
+    "status": "FAIL",
+    "note": "NO (expected): 1.51 mm from shell mouth to a 3.90 mm thick wall; a plug needs >= 26.6 mm in line (6.65 shell + overmold); even through a cut-out the mouth is 5.42 mm behind the outer face"
+   },
+   {
+    "check": "SIM card insert/remove with board installed?",
+    "value": 3.9031658791164223,
+    "status": "FAIL",
+    "note": "NO (expected): card slot (side facing the top edge, ASSUMED opposite the contact row; mouth at 62.90 from 3D model bbox) has 3.90 mm to the wall; a nano-SIM is 12.3 x 8.8 mm"
+   }
+  ],
+  "notes": [
+   "MEASURED on 3D models: all enclosure numbers, all gaps, interference. FROM DRAWING/DATASHEET: holder height 15.1, pin width, USB-C plug length. ASSUMED: cell cradle 1.5 mm, pin protrusion 2.0, U.FL plug envelope, play +/-0.25, SIM entry side.",
+   "Enclosure model is the U TM variant (PC/ABS); SUb TM ASA lid rim/gasket differs, mould tolerance +/-0.5 mm on all Kradex dims; gasket compression may lift the lid a few 0.1 mm (more headroom, not less).",
+   "PCB screws: pilot d3.18 x 6.02 deep blind hole. A d3.0 (M3 / 2.9) thread is thinner than the pilot and will not bite; use a ~d3.5 thread-forming screw, max 7.6 mm under the head (1.6 PCB + 6.0 hole): \"M3x8\" would bottom out.",
+   "Lid inserts: bore d2.50 = M3 tap size (Kradex supplies M3x17/10 screws).",
+   "U6: physical module overhang is 5.13 mm x 15.57 mm wide (board y 87.72..103.28); the y 84.7..106.3 figure is the copper keep-out, not the module. End bay between posts is 44.53 mm wide at module height (claim 45.1), tip -> end wall 6.37 (claim ~5.4).",
+   "Board rests on 4 spare bosses + ribs as well as the 4 screw bosses; pads over them: J6, TP13, TP20, TP21. Keep these free of solder blobs/pins.",
+   "BT1 datasheet pin length is 2.8 mm from the holder underside -> 1.2 mm below a 1.6 mm PCB (checked with the given 2.0)."
+  ],
+  "edges": {
+   "top (y=61.0)": {
+    "min": 1.1467815604913907,
+    "min_play": 0.7986991400355725,
+    "mid": 1.9632459584960549,
+    "ray_min": 1.9632459584960478,
+    "ray_max": 1.963245958496062,
+    "where": "R3 corner fillet (wall/post junction) at board corner",
+    "pa": [
+     -34.5,
+     -45.0,
+     24.01819357551515
+    ],
+    "pb": [
+     -35.14110443011483,
+     -45.95083808226678,
+     24.01819357551515
+    ],
+    "p": [
+     80.0,
+     61.0
+    ],
+    "q": [
+     170.0,
+     61.0
+    ],
+    "out": [
+     0,
+     -1
+    ]
+   },
+   "bottom (y=130.0)": {
+    "min": 1.146781560305134,
+    "min_play": 0.7986991432051365,
+    "mid": 1.9632459584960549,
+    "ray_min": 1.9632459584960478,
+    "ray_max": 1.963245958496062,
+    "where": "R3 corner fillet (wall/post junction) at board corner",
+    "pa": [
+     34.5,
+     45.0,
+     24.01819357551515
+    ],
+    "pb": [
+     35.141104402937515,
+     45.95083809956796,
+     24.01819357551515
+    ],
+    "p": [
+     80.0,
+     130.0
+    ],
+    "q": [
+     170.0,
+     130.0
+    ],
+    "out": [
+     0,
+     1
+    ]
+   },
+   "left (x=80.0)": {
+    "min": 1.1467815611534846,
+    "min_play": 0.7986991422530749,
+    "mid": 11.463245958496064,
+    "ray_min": 1.4632459584960709,
+    "ray_max": 11.463245958496064,
+    "where": "R3 corner fillet (wall/post junction) at board corner",
+    "pa": [
+     -34.5,
+     -45.0,
+     24.01819357551515
+    ],
+    "pb": [
+     -35.14110443011483,
+     -45.95083808226678,
+     24.01819357551515
+    ],
+    "p": [
+     80.0,
+     61.0
+    ],
+    "q": [
+     80.0,
+     130.0
+    ],
+    "out": [
+     -1,
+     0
+    ]
+   },
+   "right (x=170.0)": {
+    "min": 1.146781560305134,
+    "min_play": 0.7986991400355725,
+    "mid": 11.463245958496064,
+    "ray_min": 1.4632459584960638,
+    "ray_max": 11.463245958496064,
+    "where": "R3 corner fillet (wall/post junction) at board corner",
+    "pa": [
+     -34.5,
+     45.0,
+     24.01819357551515
+    ],
+    "pb": [
+     -35.1411044711584,
+     45.950838053794534,
+     24.01819357551515
+    ],
+    "p": [
+     170.0,
+     61.0
+    ],
+    "q": [
+     170.0,
+     130.0
+    ],
+    "out": [
+     1,
+     0
+    ]
+   }
+  },
+  "overhang": {
+   "J3": {
+    "side": "top",
+    "overhang": 0.48950010000000077,
+    "box_k": [
+     142.4299999,
+     60.5104999,
+     151.3700001,
+     61.0
+    ],
+    "h0": -0.8487999999999993,
+    "h1": 3.252200100000001,
+    "lat": 1.4923272312239513,
+    "lat_where": "board x=142.4 y=59.0 h=-0.9",
+    "lat_pb": [
+     -36.48131900094029,
+     17.429999900000013,
+     24.71044576620762
+    ],
+    "lat_play": 1.2424123885327907,
+    "any": 1.4923272312239513,
+    "any_where": "board x=142.4 y=59.0 h=-0.9",
+    "any_pb": [
+     -36.48131900094029,
+     17.429999900000013,
+     24.71044576620762
+    ],
+    "lid": 15.213232651584871,
+    "tip_wall": 1.4930968107065024,
+    "side_gaps": [
+     63.51877829444086,
+     19.718778294440828
+    ],
+    "bay_width": 92.17755678888167,
+    "below": 8.944005298292124,
+    "below_pb": [
+     -31.159532918912944,
+     34.6326999533045,
+     23.998193475506476
+    ]
+   },
+   "U6": {
+    "side": "right",
+    "overhang": 5.1299999999999955,
+    "box_k": [
+     170.0,
+     87.715,
+     175.13,
+     103.285
+    ],
+    "h0": -0.008799999999999475,
+    "h1": 2.111200099999999,
+    "lat": 6.37209495626035,
+    "lat_where": "board x=181.5 y=103.3 h=-0.2",
+    "lat_pb": [
+     7.784999999999997,
+     56.49992443442782,
+     25.423090144167617
+    ],
+    "lat_play": 6.122180113569189,
+    "any": 1.5912001000437925,
+    "any_where": "board x=175.1 y=103.3 h=-1.6",
+    "any_pb": [
+     7.784999999999997,
+     50.129999999999995,
+     23.998193475471343
+    ],
+    "lid": 17.195350787345063,
+    "tip_wall": 6.3745272936757305,
+    "side_gaps": [
+     9.73889034875252,
+     19.21711928537247
+    ],
+    "bay_width": 44.52600963412498,
+    "below": 1.5912001000437925,
+    "below_pb": [
+     7.784999999999997,
+     50.129999999999995,
+     23.998193475471343
+    ],
+    "zone": {
+     "y0": 84.7,
+     "y1": 106.3,
+     "lat": 6.37209495626035,
+     "where": "board x=181.5 y=106.3 h=-0.2"
+    }
+   }
+  },
+  "usb": {
+   "edge": "top (y=61.0)",
+   "zone": [
+    142.4,
+    151.4
+   ],
+   "gap_edge": 2.003813174629515,
+   "gap_edge_play": 1.7538983319383539,
+   "gap_at_h0": 2.004522072155961,
+   "gap_at_h": 2.0906510405076526,
+   "protrusion_now": 0.4894999999999996,
+   "front_now": 60.5105,
+   "gap_shell_now": 1.5144799126402215,
+   "gap_shell_now_play": 1.264565069949061,
+   "gap_future": 1.5139800829548349,
+   "gap_future_play": 1.2640652402636745,
+   "wall_thk": 3.9043659095002727,
+   "where": "board x=142.4 y=59.0 h=-0.1",
+   "pb": [
+    -36.50313061728006,
+    17.400000000000006,
+    25.545896645069554
+   ]
+  },
+  "j3_model": {
+   "front_model": 60.5104999,
+   "front_fp": 60.5105,
+   "d_front": 1.0000000116860974e-07,
+   "d_top": 0.0022001000000009263,
+   "top_model": 3.252200100000001
+  },
+  "height": {
+   "cells": {
+    "top_above_pcb": 18.5,
+    "vertical": 11.917499899956198,
+    "min3d": 6.165641267965634
+   },
+   "holder": {
+    "top_above_pcb": 15.1,
+    "vertical": 15.317499899956204
+   },
+   "tallest": [
+    {
+     "ref": "J3",
+     "h": 3.2522000999999996,
+     "vertical": 28.270799799956208,
+     "min3d": 15.213232651584871,
+     "label": "tallest fitted part with a 3D model"
+    },
+    {
+     "ref": "J2",
+     "h": 8.54120000000022,
+     "vertical": 21.87629989995598,
+     "min3d": 16.746878672032107,
+     "label": "tallest DNP part"
+    }
+   ],
+   "pcb_top_to_ceiling": 30.41749979995092,
+   "pcb_top_to_skirt": 18.457999799905057
+  },
+  "under": {
+   "boss_h": 6.01800020004676,
+   "pins_min": 4.018000100043803,
+   "pins_floor": 4.01800020004676,
+   "pins_where": "board x=121.9 y=109.1 h=-7.6",
+   "on_boss": [
+    {
+     "ref": "TP20",
+     "pad": "1",
+     "type": "thru_hole",
+     "x": 126.5,
+     "y": 126.7,
+     "dnp": true,
+     "has_model": false
+    },
+    {
+     "ref": "TP21",
+     "pad": "1",
+     "type": "thru_hole",
+     "x": 130.2,
+     "y": 126.7,
+     "dnp": true,
+     "has_model": false
+    },
+    {
+     "ref": "J6",
+     "pad": "",
+     "type": "np_thru_hole",
+     "x": 128.5,
+     "y": 64.58,
+     "dnp": false,
+     "has_model": true
+    },
+    {
+     "ref": "TP13",
+     "pad": "1",
+     "type": "thru_hole",
+     "x": 126.5,
+     "y": 123.4,
+     "dnp": true,
+     "has_model": false
+    }
+   ],
+   "protruding_models": [
+    {
+     "ref": "J1",
+     "below": 1.3988000000002216,
+     "d": 4.619200100043802,
+     "dnp": true
+    },
+    {
+     "ref": "J2",
+     "below": 1.3988000000002216,
+     "d": 4.619200100043802,
+     "dnp": true
+    }
+   ]
+  },
+  "screw_head": {
+   "min": 3.8999999000000116,
+   "ref": "Q5",
+   "hole": [
+    162.5,
+    65.5
+   ]
+  },
+  "ziptie": {
+   "free_height": 6.01800020004676,
+   "blocked_volume": 0.0
+  },
+  "ufl": {
+   "vertical": 27.917499899956205,
+   "wall": 10.7508326688202,
+   "nearest": [
+    [
+     3.18,
+     "C14",
+     0.5
+    ],
+    [
+     4.75,
+     "C15",
+     0.5
+    ],
+    [
+     5.57,
+     "R43",
+     0.35
+    ],
+    [
+     6.83,
+     "C13",
+     0.5
+    ],
+    [
+     7.12,
+     "Q13",
+     1.2
+    ]
+   ],
+   "nearest_tall": [
+    [
+     3.1750000000000114,
+     "C14",
+     0.5011999999999985
+    ]
+   ],
+   "free_dirs": [
+    "-x",
+    "+y",
+    "+x+y",
+    "+x-y",
+    "-x+y",
+    "-x-y"
+   ]
+  },
+  "sim": {
+   "mouth": 62.899999900000005,
+   "edge": "top (y=61.0)",
+   "inside_edge": 1.8999999000000045,
+   "free": 3.9031658791164223,
+   "src": "3D model bbox"
+  },
+  "interference": {
+   "hits": [],
+   "parts": 107,
+   "booleans": 112,
+   "targets": [
+    "base",
+    "lid",
+    "brass inserts"
+   ],
+   "time": 21.9080331325531
+  },
+  "enclosure": {
+   "floor_thickness": 3.0090002000582423,
+   "draft_deg": 1.4955155001756313,
+   "boss_height": 6.01800020004676,
+   "cavity_at_pcb_bottom": [
+    72.92596976501665,
+    112.92596976501666
+   ],
+   "cavity_at_rim": [
+    74.10276977970189,
+    114.1027697797019
+   ],
+   "between_posts_at_pcb": 92.92553820340864,
+   "between_posts_at_rim": 94.1027697797019,
+   "floor_to_ceiling": 38.03549999999768,
+   "floor_to_ceiling_band": 39.141000000002826,
+   "lid_skirt_inner": [
+    70.92739444087854,
+    110.9273944408786
+   ],
+   "lid_skirt_above_floor": 26.07599999995182,
+   "outer": [
+    81.54492500955824,
+    151.5449250095583,
+    45.16500040006122
+   ]
+  }
+ },
+ "other_orientation": {
+  "orient": "B",
+  "checks": [
+   {
+    "check": "PCB edge top (y=61.0) -> wall/post",
+    "value": 1.146781560305134,
+    "status": "PASS",
+    "note": "min = R3 corner fillet (wall/post junction) at board corner; straight out 1.96 (side wall); with +/-0.25 play 0.80"
+   },
+   {
+    "check": "PCB edge bottom (y=130.0) -> wall/post",
+    "value": 1.1467815604913907,
+    "status": "PASS",
+    "note": "min = R3 corner fillet (wall/post junction) at board corner; straight out 1.96 (side wall); with +/-0.25 play 0.80"
+   },
+   {
+    "check": "PCB edge left (x=80.0) -> wall/post",
+    "value": 1.146781560305134,
+    "status": "PASS",
+    "note": "min = R3 corner fillet (wall/post junction) at board corner; straight out 1.46 (posts) .. 11.46 (end bay); with +/-0.25 play 0.80"
+   },
+   {
+    "check": "PCB edge right (x=170.0) -> wall/post",
+    "value": 1.1467815611534846,
+    "status": "PASS",
+    "note": "min = R3 corner fillet (wall/post junction) at board corner; straight out 1.46 (posts) .. 11.46 (end bay); with +/-0.25 play 0.80"
+   }
+  ],
+  "notes": [],
+  "edges": {
+   "top (y=61.0)": {
+    "min": 1.146781560305134,
+    "min_play": 0.7986991432051365,
+    "mid": 1.9632459584960549,
+    "ray_min": 1.9632459584960478,
+    "ray_max": 1.963245958496062,
+    "where": "R3 corner fillet (wall/post junction) at board corner",
+    "pa": [
+     34.5,
+     45.0,
+     24.01819357551515
+    ],
+    "pb": [
+     35.141104402937515,
+     45.95083809956796,
+     24.01819357551515
+    ],
+    "p": [
+     80.0,
+     61.0
+    ],
+    "q": [
+     170.0,
+     61.0
+    ],
+    "out": [
+     0,
+     -1
+    ]
+   },
+   "bottom (y=130.0)": {
+    "min": 1.1467815604913907,
+    "min_play": 0.7986991400355725,
+    "mid": 1.9632459584960549,
+    "ray_min": 1.9632459584960478,
+    "ray_max": 1.963245958496062,
+    "where": "R3 corner fillet (wall/post junction) at board corner",
+    "pa": [
+     -34.5,
+     45.0,
+     24.01819357551515
+    ],
+    "pb": [
+     -35.1411044711584,
+     45.950838053794534,
+     24.01819357551515
+    ],
+    "p": [
+     80.0,
+     130.0
+    ],
+    "q": [
+     170.0,
+     130.0
+    ],
+    "out": [
+     0,
+     1
+    ]
+   },
+   "left (x=80.0)": {
+    "min": 1.146781560305134,
+    "min_play": 0.7986991400355725,
+    "mid": 11.463245958496064,
+    "ray_min": 1.4632459584960638,
+    "ray_max": 11.463245958496064,
+    "where": "R3 corner fillet (wall/post junction) at board corner",
+    "pa": [
+     34.5,
+     45.0,
+     24.01819357551515
+    ],
+    "pb": [
+     35.141104402937515,
+     45.95083809956796,
+     24.01819357551515
+    ],
+    "p": [
+     80.0,
+     61.0
+    ],
+    "q": [
+     80.0,
+     130.0
+    ],
+    "out": [
+     -1,
+     0
+    ]
+   },
+   "right (x=170.0)": {
+    "min": 1.1467815611534846,
+    "min_play": 0.7986991422530749,
+    "mid": 11.463245958496064,
+    "ray_min": 1.4632459584960709,
+    "ray_max": 11.463245958496064,
+    "where": "R3 corner fillet (wall/post junction) at board corner",
+    "pa": [
+     -34.5,
+     -45.0,
+     24.01819357551515
+    ],
+    "pb": [
+     -35.14110443011483,
+     -45.95083808226678,
+     24.01819357551515
+    ],
+    "p": [
+     170.0,
+     61.0
+    ],
+    "q": [
+     170.0,
+     130.0
+    ],
+    "out": [
+     1,
+     0
+    ]
+   }
+  },
+  "overhang": {
+   "J3": {
+    "side": "top",
+    "overhang": 0.48950010000000077,
+    "box_k": [
+     142.4299999,
+     60.5104999,
+     151.3700001,
+     61.0
+    ],
+    "h0": -0.8487999999999993,
+    "h1": 3.252200100000001,
+    "lat": 1.4923272312239513,
+    "lat_where": "board x=142.4 y=59.0 h=-0.9",
+    "lat_pb": [
+     36.48131900094029,
+     -17.429999900000013,
+     24.71044576620762
+    ],
+    "lat_play": 1.2424123885327907,
+    "any": 1.4923272312239513,
+    "any_where": "board x=142.4 y=59.0 h=-0.9",
+    "any_pb": [
+     36.48131900094029,
+     -17.429999900000013,
+     24.71044576620762
+    ],
+    "lid": 15.213232651584876,
+    "tip_wall": 1.4930968107065024,
+    "side_gaps": [
+     63.518778294440104,
+     19.798778294438513
+    ],
+    "bay_width": 92.2575567888786,
+    "below": 8.944005298293185,
+    "below_pb": [
+     31.159532918912532,
+     -34.63269995330548,
+     23.99819347550648
+    ]
+   },
+   "U6": {
+    "side": "right",
+    "overhang": 5.1299999999999955,
+    "box_k": [
+     170.0,
+     87.715,
+     175.13,
+     103.285
+    ],
+    "h0": -0.008799999999999475,
+    "h1": 2.111200099999999,
+    "lat": 6.37209495626035,
+    "lat_where": "board x=181.5 y=103.3 h=-0.2",
+    "lat_pb": [
+     -7.784999999999997,
+     -56.49992443442782,
+     25.423090144167617
+    ],
+    "lat_play": 6.122180113569189,
+    "any": 1.5912001000437996,
+    "any_where": "board x=175.1 y=103.3 h=-1.6",
+    "any_pb": [
+     -7.784999999999997,
+     -50.129999999999995,
+     23.998193475471343
+    ],
+    "lid": 17.195350787345067,
+    "tip_wall": 6.3745272936757305,
+    "side_gaps": [
+     9.747603135244905,
+     19.217119285372775
+    ],
+    "bay_width": 44.53472242061767,
+    "below": 1.5912001000437996,
+    "below_pb": [
+     -7.784999999999997,
+     -50.129999999999995,
+     23.998193475471343
+    ]
+   }
+  },
+  "usb": {
+   "edge": "top (y=61.0)",
+   "zone": [
+    142.4,
+    151.4
+   ],
+   "gap_edge": 2.003813174629515,
+   "gap_edge_play": 1.7538983319383539,
+   "gap_at_h0": 2.004522072155961,
+   "gap_at_h": 2.0906510405076526,
+   "protrusion_now": 0.4894999999999996,
+   "front_now": 60.5105,
+   "gap_shell_now": 1.5144799126402215,
+   "gap_shell_now_play": 1.264565069949061,
+   "gap_future": 1.5139800829548349,
+   "gap_future_play": 1.2640652402636745,
+   "wall_thk": 3.9043659095002727,
+   "where": "board x=142.4 y=59.0 h=-0.1",
+   "pb": [
+    36.50313061728006,
+    -17.400000000000006,
+    25.545896645069554
+   ]
+  },
+  "j3_model": {
+   "front_model": 60.5104999,
+   "front_fp": 60.5105,
+   "d_front": 1.0000000116860974e-07,
+   "d_top": 0.0022001000000009263,
+   "top_model": 3.252200100000001
+  },
+  "all_bb": [
+   -34.5,
+   -50.099999999999994,
+   21.99819357551515,
+   34.9895,
+   45.0,
+   44.09819357551515
+  ]
+ },
+ "checks": [
+  {
+   "check": "boss pitch 75.00 x 60.00 vs hole pitch 75.00 x 60.00",
+   "value": 0.0,
+   "status": "PASS",
+   "note": "max hole-centre to boss-centre offset 0.000"
+  },
+  {
+   "check": "hole d3.50 vs pilot d3.18 / boss top d6.19",
+   "value": 1.3428844705820708,
+   "status": "PASS",
+   "note": "support ring 1.34 wide (1.09 with play); hole 0.32 larger than pilot; screw: see notes"
+  },
+  {
+   "check": "PCB edge top (y=61.0) -> wall/post",
+   "value": 1.1467815604913907,
+   "status": "PASS",
+   "note": "min = R3 corner fillet (wall/post junction) at board corner; straight out 1.96 (side wall); with +/-0.25 play 0.80"
+  },
+  {
+   "check": "PCB edge bottom (y=130.0) -> wall/post",
+   "value": 1.146781560305134,
+   "status": "PASS",
+   "note": "min = R3 corner fillet (wall/post junction) at board corner; straight out 1.96 (side wall); with +/-0.25 play 0.80"
+  },
+  {
+   "check": "PCB edge left (x=80.0) -> wall/post",
+   "value": 1.1467815611534846,
+   "status": "PASS",
+   "note": "min = R3 corner fillet (wall/post junction) at board corner; straight out 1.46 (posts) .. 11.46 (end bay); with +/-0.25 play 0.80"
+  },
+  {
+   "check": "PCB edge right (x=170.0) -> wall/post",
+   "value": 1.146781560305134,
+   "status": "PASS",
+   "note": "min = R3 corner fillet (wall/post junction) at board corner; straight out 1.46 (posts) .. 11.46 (end bay); with +/-0.25 play 0.80"
+  },
+  {
+   "check": "J3 overhang 0.49 mm beyond top edge -> end wall",
+   "value": 1.4930968107065024,
+   "status": "PASS",
+   "note": "straight ahead of the tip"
+  },
+  {
+   "check": "J3 overhang -> nearest wall/post (3D)",
+   "value": 1.4923272312239513,
+   "status": "PASS",
+   "note": "board x=142.4 y=59.0 h=-0.9; sideways from the overhang corners 63.52/19.72; with play 1.24"
+  },
+  {
+   "check": "J3 overhang -> nearest plastic anywhere",
+   "value": 1.4923272312239513,
+   "status": "PASS",
+   "note": "board x=142.4 y=59.0 h=-0.9"
+  },
+  {
+   "check": "J3 overhang -> lid",
+   "value": 15.213232651584871,
+   "status": "PASS",
+   "note": ""
+  },
+  {
+   "check": "U6 overhang 5.13 mm beyond right edge -> end wall",
+   "value": 6.3745272936757305,
+   "status": "PASS",
+   "note": "straight ahead of the tip"
+  },
+  {
+   "check": "U6 overhang -> nearest wall/post (3D)",
+   "value": 6.37209495626035,
+   "status": "PASS",
+   "note": "board x=181.5 y=103.3 h=-0.2; sideways from the overhang corners 9.74/19.22; with play 6.12"
+  },
+  {
+   "check": "U6 overhang -> nearest plastic anywhere (RF, not mechanical)",
+   "value": 1.5912001000437925,
+   "status": "MARGINAL",
+   "note": "no clash, but a boss/rib top is 1.59 mm under the overhang (board x=175.1 y=103.3 h=-1.6): not free air for a PCB antenna"
+  },
+  {
+   "check": "U6 overhang -> lid",
+   "value": 17.195350787345063,
+   "status": "PASS",
+   "note": ""
+  },
+  {
+   "check": "U6 keep-out zone y 84.7..106.3 extended over the overhang -> wall/post",
+   "value": 6.37209495626035,
+   "status": "PASS",
+   "note": "board x=181.5 y=106.3 h=-0.2"
+  },
+  {
+   "check": "USB-C zone: PCB edge top (y=61.0), x 142.4..151.4, h 0..3.3 -> wall",
+   "value": 2.003813174629515,
+   "status": "PASS",
+   "note": "closest at PCB-top level (2.00); 2.09 at h=3.3 (draft); with play 1.75"
+  },
+  {
+   "check": "J3 shell as placed now (front 60.51, +0.49 mm vs edge) -> wall",
+   "value": 1.5144799126402215,
+   "status": "PASS",
+   "note": "with play 1.26"
+  },
+  {
+   "check": "J3 shell protruding 0.49 mm beyond the edge (planned) -> wall",
+   "value": 1.5139800829548349,
+   "status": "PASS",
+   "note": "margin with +/-0.25 play: 1.26 mm"
+  },
+  {
+   "check": "J3 exported 3D model vs footprint-seated shell",
+   "value": "dy +0.00 dz +0.00",
+   "status": "PASS",
+   "note": "model agrees with footprint"
+  },
+  {
+   "check": "CR123A cell top (18.5 above PCB top) -> lid ceiling",
+   "value": 11.917499899956198,
+   "status": "PASS",
+   "note": "ASSUMED 1.5 mm cradle; 3D min to lid 6.17; still PASS if cells sat 3 mm higher"
+  },
+  {
+   "check": "tallest fitted part with a 3D model: J3 (3.25 above PCB top) -> lid",
+   "value": 28.270799799956208,
+   "status": "PASS",
+   "note": "3D min 15.21. "
+  },
+  {
+   "check": "tallest DNP part: J2 (8.54 above PCB top) -> lid",
+   "value": 21.87629989995598,
+   "status": "PASS",
+   "note": "3D min 16.75. "
+  },
+  {
+   "check": "BT1 pins (2.0 mm below PCB) -> floor / bosses",
+   "value": 4.018000100043803,
+   "status": "PASS",
+   "note": "boss height 6.02 - 2.0 = 4.02 to floor; nearest plastic board x=121.9 y=109.1 h=-7.6"
+  },
+  {
+   "check": "J1 (DNP) pins 1.40 below PCB -> floor / bosses",
+   "value": 4.619200100043802,
+   "status": "PASS",
+   "note": ""
+  },
+  {
+   "check": "J2 (DNP) pins 1.40 below PCB -> floor / bosses",
+   "value": 4.619200100043802,
+   "status": "PASS",
+   "note": ""
+  },
+  {
+   "check": "holes/THT pads lying on a boss or rib top (PCB rests there)",
+   "value": "J6[NPTH], TP13.1[DNP], TP20.1[DNP], TP21.1[DNP]",
+   "status": "INFO",
+   "note": "nothing may protrude below the PCB at these pads"
+  },
+  {
+   "check": "PCB screw head room: hole centre -> nearest fitted part",
+   "value": 3.8999999000000116,
+   "status": "PASS",
+   "note": "Q5 near hole (162.5, 65.5): a pan head up to d7.3 clears it"
+  },
+  {
+   "check": "zip-tie path under PCB between the d4.5 holes",
+   "value": 6.01800020004676,
+   "status": "PASS",
+   "note": "no boss/rib in a 4 mm wide strip between the holes"
+  },
+  {
+   "check": "J5 U.FL: mated plug (d3.2 x 2.5) -> lid / wall",
+   "value": 27.917499899956205,
+   "status": "PASS",
+   "note": "wall 10.8 mm away; nearest part >0.5 mm tall: C14 at 3.2 mm (h 0.5); free 8 mm cable exits (board axes): -x +y +x+y +x-y -x+y -x-y"
+  },
+  {
+   "check": "USB-C plug usable with board installed?",
+   "value": 1.5144799126402215,
+   "status": "FAIL",
+   "note": "NO (expected): 1.51 mm from shell mouth to a 3.90 mm thick wall; a plug needs >= 26.6 mm in line (6.65 shell + overmold); even through a cut-out the mouth is 5.42 mm behind the outer face"
+  },
+  {
+   "check": "SIM card insert/remove with board installed?",
+   "value": 3.9031658791164223,
+   "status": "FAIL",
+   "note": "NO (expected): card slot (side facing the top edge, ASSUMED opposite the contact row; mouth at 62.90 from 3D model bbox) has 3.90 mm to the wall; a nano-SIM is 12.3 x 8.8 mm"
+  }
+ ],
+ "missing_models": [
+  {
+   "ref": "BT1",
+   "why": "VRML placeholder box only (BAT-TH_BH-123A-A5BJ004.wrl), no STEP -> not exported",
+   "dnp": false,
+   "footprint": "BAT-TH_BH-123A-A5BJ004",
+   "side": "F"
+  },
+  {
+   "ref": "J4",
+   "why": "footprint has no 3D model",
+   "dnp": false,
+   "footprint": "Tag-Connect_TC2030-IDC-FP_2x03_P1.27mm_Vertical",
+   "side": "F"
+  },
+  {
+   "ref": "JP1",
+   "why": "footprint has no 3D model",
+   "dnp": false,
+   "footprint": "SolderJumper-2_P1.3mm_Bridged_Pad1.0x1.5mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP1",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP10",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP11",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP12",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP13",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP14",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP15",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP16",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP17",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP18",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP19",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP2",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "B"
+  },
+  {
+   "ref": "TP20",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP21",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP22",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP3",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "B"
+  },
+  {
+   "ref": "TP4",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP5",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP6",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP7",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP8",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  },
+  {
+   "ref": "TP9",
+   "why": "footprint has no 3D model",
+   "dnp": true,
+   "footprint": "TestPin_1x01_P2.54mm",
+   "side": "F"
+  }
+ ],
+ "verdict": "FITS"
+}

@@ -514,7 +514,26 @@ def write_tables():
     print('wrote fp-lib-table, sym-lib-table')
 
 
+# The generated libraries have since been corrected by hand against the datasheets.  A plain re-run
+# would silently put the EasyEDA originals back, and the board would still pass DRC.
+HAND_PATCHES = [
+    'oroc_v3.pretty/USB-C_SMD-TYPE-C-31-M-12_1.kicad_mod: four power pads 0.6 x 1.3 mm rect (0.2 mm VBUS-GND gap); '
+    '3D model offset (0, -2.47, 0), which the enclosure check relies on',
+    'oroc_v3.pretty/ESOP-10_L4.9-W3.9-P1.00-LS6.2-BL-EP.kicad_mod: paste reduction on the exposed pad (pad 11)',
+    'oroc_v3.pretty/BAT-TH_BH-123A-A5BJ004.kicad_mod: locating-peg hole 2.0 mm; the four silkscreen polarity marks',
+    'oroc_v3.pretty/U.FL_KH-IPEX-K501-29.kicad_mod: 3D model rotation (the JLCPCB rotation is in pcbgen/fab.py)',
+    'oroc_v3.kicad_sym: A7683E pins 82 (BOOT_CFG) and 85 (DEBUG_TXD)',
+]
+
+
 if __name__ == '__main__':
+    if '--force' not in sys.argv[1:]:
+        print('import_easyeda.py rebuilds oroc_v3.kicad_sym and oroc_v3.pretty from the EasyEDA libraries and would\n'
+              'overwrite these hand corrections:\n  - ' + '\n  - '.join(HAND_PATCHES) + '\n'
+              'Nothing was written.  It is not part of the normal build (the libraries are checked in as they are).\n'
+              'To re-import anyway: back up oroc_v3.kicad_sym and oroc_v3.pretty, run with --force, then re-apply\n'
+              'the corrections and compare with `diff -r`.')
+        sys.exit(1)
     write_symbols()
     write_footprints()
     write_tables()

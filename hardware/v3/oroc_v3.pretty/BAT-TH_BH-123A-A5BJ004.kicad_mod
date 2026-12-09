@@ -50,7 +50,6 @@
 	(property "Field4" "-"
 		(at -9.8 7.9 180)
 		(layer "F.SilkS")
-		(hide yes)
 		(uuid "69f72338-09a3-47da-8c8e-eda45942d371")
 		(effects
 			(font
@@ -63,7 +62,6 @@
 	(property "Field5" "+"
 		(at 11.9 7.91 180)
 		(layer "F.SilkS")
-		(hide yes)
 		(uuid "0f6b5ddd-13e9-4c92-a242-6d267faa1793")
 		(effects
 			(font
@@ -74,9 +72,8 @@
 		)
 	)
 	(property "Field6" "+"
-		(at -11.9 -7.91 0)
+		(at -10.2 -7.91 0)
 		(layer "F.SilkS")
-		(hide yes)
 		(uuid "b926918a-f9e7-4442-97e8-093aeec43712")
 		(effects
 			(font
@@ -89,7 +86,6 @@
 	(property "Field7" "-"
 		(at 9.8 -7.9 0)
 		(layer "F.SilkS")
-		(hide yes)
 		(uuid "934a5749-94bf-4520-816e-7c27e63119bf")
 		(effects
 			(font
@@ -716,8 +712,8 @@
 	)
 	(pad "" np_thru_hole circle
 		(at 18.85 17.25)
-		(size 1.5 1.5)
-		(drill 1.5)
+		(size 2 2)
+		(drill 2)
 		(layers "*.Cu" "*.Mask")
 		(remove_unused_layers no)
 		(uuid "33b52882-51b8-4708-a024-38fc77fd3992")

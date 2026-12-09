@@ -33,7 +33,7 @@ def res_h(sh, ref, x_left, y, fields='above'):
 
 # ----------------------------------------------------------------------------- A: battery
 def cluster_battery(sh):
-    sh.frame(*U(6, 8), *U(61, 52), 'A  Battery input (hand-solder THT), VBUS battery disconnect')
+    sh.frame(*U(6, 8), *U(61, 52), 'A  Battery input, VBUS battery disconnect')
     bt = sh.place('BT1', at=U(14, 22), mirror='y', fields='above')
     sh.wire(bt.pin('4'), bt.pin('3'))                      # series link BT1- / BT2+
     sh.path(bt.pin('2'), U(19, 24), U(19, 27)); sh.power('GND', U(19, 27))
@@ -48,35 +48,38 @@ def cluster_battery(sh):
     sh.label('BAT_MID', U(31, 20))
     sh.wire(q1.pin('1'), q2.pin('1'))
     sh.label('G_BAT', U(30, 23))
-    res_v(sh, 'R1', 34, 20)                                # 10M BAT_MID -> G_BAT (0.6 uA at 6 V)
+    res_v(sh, 'R1', 34, 20)                                # 1M BAT_MID -> G_BAT (6 uA at 6 V)
     q4 = sh.place('Q4', at=U(37, 31), fields='right')
     sh.wire(q4.pin('3'), U(38, 23))
     sh.wire(q4.pin('2'), U(38, 35)); sh.power('GND', U(38, 35))
-    r2 = res_v(sh, 'R2', 33, 28)                           # 1M X_BAT pull-up to BAT+ (6 uA when VBUS on)
+    r2 = res_v(sh, 'R2', 33, 28)                           # 100k X_BAT pull-up to BAT+ (60 uA from the cells while VBUS is on, 0 on battery)
     sh.wire(r2.pin('1'), U(33, 27)); sh.label('BAT+', U(33, 27), 180)
     sh.wire(U(30, 31), q4.pin('1'))
     q3 = sh.place('Q3', at=U(29, 35), fields='right')
     sh.wire(q3.pin('3'), U(30, 31))
     sh.label('X_BAT', U(30, 31))
     sh.wire(q3.pin('2'), U(30, 39)); sh.power('GND', U(30, 39))
-    r3 = res_v(sh, 'R3', 24, 32, fields='left')
-    sh.power('VBUS', r3.pin('1'))
+    # Q3 is an NPN: base divider (R24 1k + R3 4.7k) / R4 1k -> USB-present threshold ~3.9 V at 25 C, 6.7k VBUS bleeder
+    r24 = res_v(sh, 'R24', 24, 29, fields='left')
+    sh.power('VBUS', r24.pin('1'))
+    res_v(sh, 'R3', 24, 32, fields='left')                 # R24 pin 2 lands on R3 pin 1
     r4 = res_v(sh, 'R4', 24, 35, fields='left')
     sh.power('GND', r4.pin('2'))
     sh.wire(U(24, 35), q3.pin('1'))
     sh.wire(q2.pin('3'), U(59, 20))
-    d1 = sh.place('D1', pin=('1', U(46, 20)), rot=90, fields='left')
+    d1 = sh.place('D1', pin=('1', U(46, 20)), rot=90, fields='right')
     sh.power('VBUS', d1.pin('2'))
     sh.flag(U(41, 17)); sh.wire(U(41, 17), d1.pin('2'))
     sh.place('TP10', at=U(44, 17), fields='above')
-    sh.power('VBAT', U(50, 20))
-    cap_down(sh, 'C1', 54, 20)
-    sh.place('TP1', at=U(56, 20), fields='left')
+    sh.power('VBAT', U(53, 20))
+    cap_down(sh, 'C1', 55, 20, fields='left')
+    sh.place('TP1', at=U(58, 24), fields='right'); sh.wire(U(58, 20), U(58, 24))
     sh.flag(U(59, 20))
-    sh.text('Battery only: R2 (1M) pulls X_BAT to BAT+ -> Q4 on -> Q1/Q2 on; R1 (10M) draws ~0.6 uA.\n'
-            'VBUS present: Q3 on -> X_BAT low -> Q4 off -> Q1/Q2 open, D1 feeds VBAT; R2 draws ~6 uA.\n'
-            'BT1 is DNP on JLC BOM (hand-solder THT to avoid JLC hand-soldering surcharge).',
-            U(7, 46), size=1.27)
+    sh.text('Battery only: R2 (100k) pulls X_BAT to BAT+ -> Q4 on -> Q1/Q2 on; R1 (1M) draws ~6 uA.\n'
+            'VBUS > ~3.9 V (25 C; 4.5 V at -20 C, 3.3 V at 70 C): Q3 on -> X_BAT low -> Q4 off -> Q1/Q2 open, D1 feeds VBAT.\n'
+            'Low-leakage D1 (10 nA @ 25 C / 1 uA @ 75 C) + 6.7k bleeder keeps VBUS at 0 V on battery.\n'
+            'BT1 is through-hole, on the JLC BOM and soldered by JLCPCB.',
+            U(7, 45), size=1.27)
 
 
 # ----------------------------------------------------------------------------- B: buck
@@ -85,10 +88,10 @@ def cluster_buck(sh):
     u1 = sh.place('U1', pin=('6', U(80, 24)), mirror='y', fields='above')
     # MODE/S-CONF (pin 7) = GND -> External FB mode, 2.5 MHz, Auto PFM/PWM with AEE
     sh.path(u1.pin('7'), U(76, 23), U(76, 27)); sh.power('GND', U(76, 27))
-    # External FB divider (0.6 V ref): R5A (1M) + R5B (100k) = 1.1M top, R6 (200k) bottom -> 3.90 V (3.0 uA)
-    r5a = res_v(sh, 'R5A', 70, 14, fields='left')
+    # External FB divider (0.6 V ref): R5 (1M) + R9 (100k) = 1.1M top, R6 (200k) bottom -> 3.90 V (3.0 uA)
+    r5a = res_v(sh, 'R5', 70, 14, fields='left')
     sh.wire(r5a.pin('1'), U(70, 13)); sh.label('+3V8_BUCK', U(70, 13), 180)
-    r5b = res_v(sh, 'R5B', 70, 18, fields='left')
+    r5b = res_v(sh, 'R9', 70, 18, fields='left')
     sh.wire(r5a.pin('2'), r5b.pin('1'))
     r6 = res_v(sh, 'R6', 70, 21, fields='left')
     sh.wire(r6.pin('2'), U(70, 27)); sh.power('GND', U(70, 27))
@@ -106,7 +109,9 @@ def cluster_buck(sh):
     sh.wire(u1.pin('4'), U(93, 28)); sh.power('GND', U(93, 28))
     cap_down(sh, 'C2', 104, 23, fields='left')
     sh.label('+3V8_BUCK', U(100, 23))
-    # measurement point J2 (DNP on JLC BOM: hand-solder 1x2 header + shunt)
+    # measurement point J2 (DNP) bypassed by the bridged solder jumper JP1 (copper, no part)
+    jp1 = sh.place('JP1', pin=('1', U(106, 23)), fields='above')
+    sh.wire(jp1.pin('2'), U(112, 23))
     j2 = sh.place('J2', at=U(109, 31), rot=90, fields='below')
     sh.path(j2.pin('1'), U(109, 27), U(106, 27), U(106, 23))
     sh.path(j2.pin('2'), U(110, 28), U(112, 28), U(112, 23))
@@ -117,9 +122,9 @@ def cluster_buck(sh):
     tp3 = sh.place('TP3', at=U(105, 31), fields='right')
     sh.wire(tp3.pin('1'), U(105, 33)); sh.power('GND', U(105, 33))
     sh.flag(U(101, 33)); sh.wire(U(101, 33), U(105, 33))
-    sh.text('S-CONF = GND (external FB, 2.5 MHz, auto PFM). R5A+R5B=1.1M, R6=200k (all Basic) -> 3.90 V\n'
-            '(3.0 uA divider; 0.5 V margin above A7683E 3.4 V UVLO). C2 = 22uF 25V 0805 Basic (C45783).\n'
-            'J2 is DNP on JLC BOM: hand-solder header + fit 2.54 mm shunt before first power-up.',
+    sh.text('S-CONF = GND (external FB, 2.5 MHz, auto PFM). R5+R9=1.1M, R6=200k (all Basic) -> 3.90 V\n'
+            '(3.0 uA divider; 0.5 V margin above A7683E 3.4 V UVLO). C1 = C2 = 22uF 25V 0805 Basic (C45783).\n'
+            'JP1 (copper bridge, no part) shorts J2 for out-of-box use; cut JP1 + fit J2 to measure current.',
             U(64, 45), size=1.27)
 
 
@@ -144,9 +149,9 @@ def cluster_ldo(sh):
     cap_down(sh, 'C24', 146, 34)
     sh.power('+3V3_USB', U(153, 34))
     sh.wire(u12.pin('1'), U(140, 39)); sh.power('GND', U(140, 39))
-    sh.text('U2 (1 uA Iq): +3.3V for MCU, flash, sensors.\n'
-            'U12 (VBUS only): +3V3_USB for CH340K (3.3 V IO,\n'
-            'zero battery drain when USB unplugged).', U(125, 46), size=1.27)
+    sh.text('U2 (XC6206, 1 uA Iq): +3.3V for MCU, flash, sensors.\n'
+            'U12 (MCP1703, 18 V abs max, VBUS only): +3V3_USB for\n'
+            'CH340K (survives USB hot-plug ringing; 0 uA on battery).', U(125, 46), size=1.27)
 
 
 # ----------------------------------------------------------------------------- D: USB-C
@@ -183,7 +188,7 @@ def cluster_usb(sh):
     r10 = res_v(sh, 'R10', 58, 61); sh.power('VBUS', r10.pin('1'))
     r11 = res_v(sh, 'R11', 58, 64); sh.power('GND', r11.pin('2'))
     sh.wire(U(58, 64), U(62, 64)); sh.glabel('VBUS_DET', U(62, 64), 0, 'output')
-    sh.text('Single-port MCU USB-C (no mux / no mode switch). SRV05-4 (Preferred, $0 feeder)\n'
+    sh.text('Single-port MCU USB-C (no mux / no mode switch). SRV05-4\n'
             'shunts D+/D- on symmetrical pins 1 & 3 (GND pin 2 between them). Single 90 ohm pair\n'
             'runs straight from J3 -> U3 -> U5 CH340K.', U(7, 96), size=1.27)
 
@@ -203,7 +208,7 @@ def cluster_bridge(sh):
     sh.wire(u5.pin('1'), U(89, 75)); sh.glabel('USB1_D+', U(89, 75), 180)
     sh.wire(u5.pin('2'), U(89, 76)); sh.glabel('USB1_D-', U(89, 76), 180)
     # UART to CC2340 ROM bootloader pins (DIO22 = RX, DIO20 = TX)
-    # R12 = 1k (beats CC2340 ROM bootloader RX pull-up); R13 = 10k
+    # R12 = R13 = 100R (the CH340K TXD/RXD pins are diode-isolated and only weakly pulled up, so little series resistance)
     r12 = res_h(sh, 'R12', 110, 72, fields='above')
     sh.path(u5.pin('8'), U(107, 74), U(107, 72), r12.pin('1'))
     sh.wire(r12.pin('2'), U(116, 72)); sh.glabel('CC_USB_RX', U(116, 72), 0, 'output')
@@ -226,8 +231,8 @@ def cluster_bridge(sh):
     sh.wire(r15.pin('1'), U(143, 86)); sh.glabel('USB_RTS', U(143, 86), 180, 'input')
     sh.wire(q6.pin('3'), U(152, 82)); sh.glabel('ccFLASH', U(152, 82), 90, 'output')
     sh.wire(q6.pin('2'), U(152, 90)); sh.glabel('USB_DTR', U(152, 90), 270, 'input')
-    sh.text('CH340K powered from +3V3_USB (VBUS via U12): 3.3 V logic, built-in anti-backfeed IO diodes.\n'
-            'R12 = 1k fixes v2 ROM bootloader sync (beats CC2340 DIO22 internal pull-up).\n'
+    sh.text('CH340K powered from +3V3_USB (VBUS via U12): 3.3 V logic. TXD, RXD, RTS# do not back-feed when unpowered (DTR# is push-pull).\n'
+            'R12 = R13 = 100R. R16 = 100k (reset), R17 = 10k (DIO23 backdoor).\n'
             'Auto-reset: DTR=0,RTS=1 -> ccRESET low; DTR=1,RTS=0 -> ccFLASH (DIO23) low.',
             U(77, 97), size=1.27)
 

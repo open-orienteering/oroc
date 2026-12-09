@@ -36,9 +36,9 @@ def cluster_mcu(sh):
     sh.glabel('ccRESET', u6.pin('14'), 180, 'input')
     sh.wire(u6.pin('15'), U(32, 43)); sh.glabel('SWDIO', U(32, 43), 180)
     # right column (x = 44)
-    sh.nc(u6, '30')                                        # DIO7 spare
-    side_labels(sh, u6, [('29', 'FLASH_CS'), ('28', 'CC_USB_RX'), ('27', 'ACCEL_INT2'), ('26', 'ACCEL_INT1'),
-                         ('25', 'I2C_SDA'), ('24', 'I2C_SCL'), ('23', 'MODEM_DTR'), ('22', 'ccFLASH')], 47, 0)
+    side_labels(sh, u6, [('30', 'MODEM_DISCH'), ('29', 'FLASH_CS'), ('28', 'CC_USB_RX'), ('27', 'ACCEL_INT2'),
+                         ('26', 'ACCEL_INT1'), ('25', 'MCU_SDA'), ('24', 'MCU_SCL'), ('23', 'MODEM_DTR'),
+                         ('22', 'ccFLASH')], 47, 0)
     # DIO5 = VOLTMETER: VBAT / (10M + 4.7M), ~0.4 uA (Preferred 0402/0603), C21 reservoir
     sh.wire(u6.pin('21'), U(59, 38))
     r18 = res_v(sh, 'R18', 59, 35); sh.power('VBAT', r18.pin('1'))
@@ -88,12 +88,13 @@ def cluster_mcu(sh):
 # ----------------------------------------------------------------------------- H: discrete Basic shifters
 def cluster_shifter(sh):
     sh.frame(*U(72, 8), *U(102, 64), 'H  Discrete Basic 1.8 V <-> 3.3 V shifters')
-    # 1. UART_TX (3.3 V) -> M_RXD (1.72 V): 4.7k / 5.1k divider
+    # 1. UART_TX (3.3 V) -> M_RXD (1.72 V, 0.34 mA while TX idles high): 4.7k / 5.1k divider
     r30 = res_h(sh, 'R30', 81, 15, fields='above')
     sh.wire(U(79, 15), r30.pin('1')); sh.glabel('UART_TX', U(79, 15), 180, 'input')
     sh.wire(r30.pin('2'), U(92, 15)); sh.glabel('M_RXD', U(92, 15), 0, 'output')
     r31 = res_v(sh, 'R31', 87, 15); sh.power('GND', r31.pin('2'))
-    # 2. MODEM_DTR (3.3 V) -> M_DTR (1.65 V, 16.5 uA): 100k / 100k divider
+    # 2. MODEM_DTR (3.3 V) -> M_DTR (1.65 V): 10k / 10k divider, stiff enough to pull DTR low
+    #    against the module's 55-121k internal pull-up (VIL 0.54 V)
     r32 = res_h(sh, 'R32', 81, 25, fields='above')
     sh.wire(U(79, 25), r32.pin('1')); sh.glabel('MODEM_DTR', U(79, 25), 180, 'input')
     sh.wire(r32.pin('2'), U(92, 25)); sh.glabel('M_DTR', U(92, 25), 0, 'output')
@@ -116,9 +117,9 @@ def cluster_shifter(sh):
     sh.wire(r37.pin('2'), q10.pin('3'))
     sh.wire(U(88, 50), U(92, 50)); sh.glabel('MODEM_STATUS_N', U(92, 50), 0, 'output')
     sh.wire(q10.pin('2'), U(88, 57)); sh.power('GND', U(88, 57))
-    sh.text('100% Basic parts ($0 feeder).\n'
-            'Q9 non-inverting; Q10 active-low\n'
-            '(0 = modem on). 0 uA when modem off.', U(73, 62.5), size=1.27)
+    sh.text('Discrete shifters, all Basic parts. Q9 non-inverting;\n'
+            'Q10 active-low (0 = modem on). 0 uA with the modem\n'
+            'off while firmware holds UART_TX and DTR low.', U(73, 62.5), size=1.27)
 
 
 # ----------------------------------------------------------------------------- G: modem + load switch
@@ -127,24 +128,34 @@ def cluster_modem(sh):
     # High-side load switch: +3V8 -> Q11 (AO3401A, S=pin2 left, D=pin3 right, G=pin1 bottom) -> VBAT_MODEM
     q11 = sh.place('Q11', at=U(118, 15), rot=270, mirror='x', fields='above')   # S=(116,14) D=(120,14) G=(118,17)
     sh.wire(U(106, 14), q11.pin('2')); sh.power('+3V8', U(106, 14))
-    r38 = res_v(sh, 'R38', 109, 14, fields='left')         # 100k S-G pull-up
-    sh.wire(r38.pin('2'), U(109, 17)); sh.wire(U(109, 17), q11.pin('1'))
-    c22 = cap_down(sh, 'C22', 113, 14, gnd=False, fields='left')   # 100 nF S-G soft-start
-    sh.wire(c22.pin('2'), U(113, 17))
+    r38 = res_v(sh, 'R38', 108, 14, fields='left')         # 100k S-G pull-up
+    sh.wire(r38.pin('2'), U(108, 17)); sh.wire(U(108, 17), q11.pin('1'))
+    c22 = cap_down(sh, 'C22', 114, 14, gnd=False, fields='right')  # 2 x 1 uF S-G: 18 ms gate ramp limits the inrush
+    sh.wire(c22.pin('2'), U(114, 17))
+    c29 = cap_down(sh, 'C29', 112, 14, gnd=False, fields='left')
+    sh.wire(c29.pin('2'), U(112, 17))
     # Q12 (2N7002) drives Q11 gate via R39 (10k)
     r39 = res_v(sh, 'R39', 118, 17, fields='right')
     q12 = sh.place('Q12', at=U(117, 22), fields='right')   # G=(115,22) D=(118,20) S=(118,24)
     sh.wire(q12.pin('2'), U(118, 26)); sh.power('GND', U(118, 26))
     sh.wire(q12.pin('1'), U(111, 22)); sh.glabel('MODEM_EN', U(111, 22), 180, 'input')
     r40 = res_v(sh, 'R40', 113, 22, fields='left'); sh.power('GND', r40.pin('2'))
+    # VBAT_MODEM discharge: driven by DIO7 (MODEM_DISCH) after Q11 has opened (firmware waits 450 ms).
+    # R27 = 100R: time constant 14-19 ms with 140-190 uF effective, below 100 mV after 52-70 ms, 1.4 mJ.
+    q13 = sh.place('Q13', at=U(128, 23), fields='right')   # G=(126,23) D=(129,21) S=(129,25)
+    sh.path(q13.pin('1'), U(120, 23), U(120, 26)); sh.glabel('MODEM_DISCH', U(120, 26), 270, 'input')
+    r43 = res_v(sh, 'R43', 125, 23, fields='left'); sh.power('GND', r43.pin('2'))
+    r27 = res_v(sh, 'R27', 129, 18, fields='left')         # pin 2 lands on Q13 drain
+    sh.wire(r27.pin('1'), U(129, 14))
+    sh.wire(q13.pin('2'), U(129, 27)); sh.power('GND', U(129, 27))
     # VBAT_MODEM rail + 4x 47uF Basic bulk + HF/RF bypass
     sh.wire(q11.pin('3'), U(153, 14))
     sh.power('VBAT_MODEM', U(124, 14))
     sh.flag(U(129, 14))
-    cap_down(sh, 'C10A', 132, 14)
-    cap_down(sh, 'C10B', 136, 14)
-    cap_down(sh, 'C10C', 140, 14)
-    cap_down(sh, 'C10D', 144, 14)
+    cap_down(sh, 'C10', 132, 14)
+    cap_down(sh, 'C26', 136, 14)
+    cap_down(sh, 'C27', 140, 14)
+    cap_down(sh, 'C28', 144, 14)
     cap_down(sh, 'C11', 148, 14)
     cap_down(sh, 'C12', 153, 14)
     # A7683E module
@@ -163,17 +174,24 @@ def cluster_modem(sh):
     sh.wire(tp8.pin('1'), U(113, 32)); sh.glabel('M_RESET', U(113, 32), 0, 'output')
     # UART1 + DTR to discrete shifters
     side_labels(sh, u7, [('1', 'M_TXD'), ('2', 'M_RXD'), ('6', 'M_DTR')], 124, 180)
-    sh.nc(u7, '3', '4', '24', '38')                        # RTS, CTS, USB_VBUS, ADC unused
+    sh.nc(u7, '3', '4', '38')                              # RTS, CTS, ADC unused
     # Modem USB recovery test pins (DNP, vertically separated)
     tp18 = sh.place('TP18', at=U(113, 49), fields='left')
     sh.wire(u7.pin('25'), tp18.pin('1'))
     tp19 = sh.place('TP19', at=U(113, 52), fields='left')
-    sh.path(u7.pin('26'), U(122, 50), U(122, 52), tp19.pin('1'))
-    # RF: pi network (0R series, shunts DNP pointing UP to stay clear of VDD_EXT below)
-    r21 = res_h(sh, 'R21', 145, 36, fields='below')
-    sh.wire(u7.pin('32'), r21.pin('1'))
+    sh.path(u7.pin('26'), U(116, 50), U(116, 52), tp19.pin('1'))
+    # USB_VBUS (attach detect), BOOT_CFG (forced download) and DEBUG_TXD: SIMCom asks for test points so the
+    # module can be updated or recovered over USB (TP18/TP19 are useless without USB_VBUS).
+    side_labels(sh, u7, [('24', 'M_USB_VBUS'), ('82', 'M_BOOT_CFG')], 124, 180, 'input')
+    side_labels(sh, u7, [('85', 'M_DBG_TXD')], 146, 0, 'output')
+    for i, (ref, net) in enumerate([('TP20', 'M_USB_VBUS'), ('TP21', 'M_BOOT_CFG'), ('TP22', 'M_DBG_TXD')]):
+        tp = sh.place(ref, at=U(108 + 6 * i, 58), fields='above')
+        sh.wire(tp.pin('1'), U(108 + 6 * i, 60)); sh.glabel(net, U(108 + 6 * i, 60), 270)
+    # RF: pi network (33 pF series = DC block / ESD, shunts DNP pointing UP to stay clear of VDD_EXT below)
+    c15 = res_h(sh, 'C15', 145, 36, fields='below')
+    sh.wire(u7.pin('32'), c15.pin('1'))
     j5 = sh.place('J5', at=U(154, 36), fields='right')
-    sh.wire(r21.pin('2'), j5.pin('1'))
+    sh.wire(c15.pin('2'), j5.pin('1'))
     sh.path(j5.pin('2'), U(156, 38)); sh.power('GND', U(156, 38))
     c13 = sh.place('C13', pin=('1', U(144, 36)), rot=180, fields='left'); sh.power('GND', c13.pin('2'), rot=180)
     c14 = sh.place('C14', pin=('1', U(150, 36)), rot=180, fields='right'); sh.power('GND', c14.pin('2'), rot=180)
@@ -186,9 +204,9 @@ def cluster_modem(sh):
     sh.wire(tp9.pin('1'), U(154, 56)); sh.glabel('VDD_EXT', U(154, 56), 270, 'input')
     side_labels(sh, u7, [('18', 'SIM_VDD'), ('15', 'SIM_DATA'), ('16', 'SIM_CLK'), ('17', 'SIM_RST')], 146, 0)
     sh.wire(u7.pin('8'), U(134, 57)); sh.power('GND', U(134, 57))
-    sh.text('MODEM_EN (DIO15) enables Q11 high-side switch (C22/R39 ~3 ms soft-start) -> ~0 uA off.\n'
-            '4x 47uF 10V 1206 Basic caps (188 uF nominal) absorb A7683E 700 mA LTE TX bursts.\n'
-            'TP8/TP18/TP19: unpopulated RESET and USB recovery test pads.',
+    sh.text('MODEM_EN (DIO15) enables Q11 high-side switch (C22+C29 / R39: 18 ms gate ramp, ~1 A inrush, simulated) -> ~0 uA off.\n'
+            'MODEM_DISCH (DIO7) turns Q13/R27 on 450 ms after MODEM_EN falls: below 100 mV in ~60 ms. 4x 47uF 10V 1206 bulk.\n'
+            'TP8, TP18-TP22: unpopulated RESET, USB (VBUS/DP/DM), BOOT_CFG and DEBUG_TXD recovery pads.',
             U(105, 69.5), size=1.27)
 
 
@@ -216,7 +234,7 @@ def cluster_sim(sh):
         sh.wire(j6.pin(n), (j6.pin(n)[0], 89 * GRID))
     sh.wire(U(142, 89), U(146, 89))
     sh.wire(U(144, 89), U(144, 91)); sh.power('GND', U(144, 91))
-    sh.text('SRV05-4 (Preferred, $0 feeder, shared with U3) provides <1 pF ESD protection on SIM lines.',
+    sh.text('SRV05-4 (same part as U3) provides <1 pF ESD protection on SIM lines.',
             U(105, 98.5), size=1.27)
 
 
@@ -226,7 +244,9 @@ def cluster_sensors(sh):
     u10 = sh.place('U10', at=U(22, 82), fields='topright')
     sh.path(u10.pin('2'), U(12, 80), U(12, 78)); sh.power('+3.3V', U(12, 78))
     sh.glabel('I2C_SDA', u10.pin('4'), 180)
-    sh.path(u10.pin('3'), U(12, 82), U(12, 84)); sh.power('GND', U(12, 84))
+    # SA0 strapped HIGH (address 0x19): the pin has an internal ~23k pull-up, so strapping it to GND
+    # would cost ~0.14 mA unless firmware disconnects the pull-up.
+    sh.path(u10.pin('3'), U(12, 82), U(12, 80))
     sh.glabel('I2C_SCL', u10.pin('1'), 180)
     sh.wire(u10.pin('9'), U(22, 75)); sh.power('+3.3V', U(22, 75))
     sh.path(u10.pin('10'), U(23, 76), U(22, 76))
@@ -239,6 +259,11 @@ def cluster_sensors(sh):
     sh.glabel('I2C_SDA', r22.pin('2'), 270)
     r23 = res_v(sh, 'R23', 40, 71); sh.power('+3.3V', r23.pin('1'))
     sh.glabel('I2C_SCL', r23.pin('2'), 270)
+    # Series resistors between the MCU pins and the bus (TI erratum I2C_01, see parts.py)
+    r44 = res_h(sh, 'R44', 34, 92, fields='above')
+    sh.glabel('MCU_SCL', r44.pin('1'), 180); sh.glabel('I2C_SCL', r44.pin('2'), 0)
+    r45 = res_h(sh, 'R45', 34, 96, fields='above')
+    sh.glabel('MCU_SDA', r45.pin('1'), 180); sh.glabel('I2C_SDA', r45.pin('2'), 0)
     # Hall switch
     u11 = sh.place('U11', at=U(47, 82), fields='left')
     sh.wire(u11.pin('1'), U(46, 76)); sh.power('+3.3V', U(46, 76))
@@ -254,8 +279,9 @@ def cluster_sensors(sh):
     sh.wire(bz.pin('2'), q8.pin('3'))
     sh.path(d2.pin('2'), U(72, 82), U(68, 82))
     sh.wire(q8.pin('2'), U(68, 88)); sh.power('GND', U(68, 88))
-    r25 = res_h(sh, 'R25', 62, 84, fields='above')
-    sh.wire(r25.pin('1'), U(60, 84)); sh.glabel('BUZZER', U(60, 84), 180, 'input')
+    c30 = res_h(sh, 'C30', 61, 84, fields='above')         # gate AC coupling: a stuck-high pin cannot hold BZ1 on
+    sh.wire(c30.pin('2'), U(65, 84))
+    sh.wire(c30.pin('1'), U(59, 84)); sh.glabel('BUZZER', U(59, 84), 180, 'input')
     r26 = res_v(sh, 'R26', 65, 84, fields='left'); sh.power('GND', r26.pin('2'))
     # debug pins (unpopulated 2.54 mm header positions)
     for i, (ref, net) in enumerate([('TP11', 'UART_TX'), ('TP12', 'I2C_SCL'), ('TP13', 'I2C_SDA'),
@@ -266,8 +292,8 @@ def cluster_sensors(sh):
     tp17 = sh.place('TP17', at=U(99, 72), fields='above')
     sh.wire(tp17.pin('1'), U(99, 74)); sh.power('GND', U(99, 74))
     sh.text('Debug pins: 2.54 mm holes, not fitted.\nTP17 = probe ground.', U(77, 96), size=1.27)
-    sh.text('LIS2DH12TR (in-stock pin/reg drop-in for LIS2DE12, WHO_AM_I=0x33, ~2 uA).\n'
-            'BZ1 on +3V8 via Q8/D2. U11 DRV5032FA push-pull (1.3 uA).',
+    sh.text('LIS2DH12TR (WHO_AM_I=0x33, ~3 uA at 10 Hz), SA0 = +3.3V -> I2C address 0x19.\n'
+            'BZ1 on +3V8 via Q8 (AO3400A) / D2; gate AC-coupled by C30 (1 s with R26). U11 DRV5032FA push-pull (1.6 uA).',
             U(7, 98.5), size=1.27)
 
 

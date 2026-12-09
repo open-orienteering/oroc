@@ -22,9 +22,10 @@ build and own a whole set:
 
 - **Target assembled cost: ~€25–35 per board** (plus enclosure, two CR123A
   cells, an internal adhesive LTE antenna, and an IoT SIM).
-- **Order-and-assemble manufacturability:** 4-layer JLCPCB PCBA with no BGA
-  rework, no hand-tuned discrete RF matching networks, and (in `v3`) zero
-  factory through-hole assembly and JLCPCB Economic PCBA pricing.
+- **Order-and-assemble manufacturability:** 4-layer single-sided JLCPCB PCBA
+  under 100 × 100 mm with no BGA rework, no hand-tuned discrete RF matching
+  networks, and ready-to-run assembly (`BT1` battery holder soldered by JLCPCB
+  and `JP1` copper bridge closed out of the box in `v3`).
 - **Zero proprietary radio chips:** instead of hunting down legacy CC2500
   breakouts and pairing them with a second MCU, OROC runs directly on a modern
   **TI CC2340R5** wireless SoC whose native 250 kbps MSK PHY speaks SPORTident

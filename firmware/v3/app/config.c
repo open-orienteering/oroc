@@ -7,7 +7,7 @@
 #include <stddef.h>
 
 #define CFG_MAGIC   0x4F524F43u  /* 'OROC' */
-#define CFG_VERSION 1u
+#define CFG_VERSION 2u
 
 static oroc_cfg_t s_cfg;
 static NVS_Handle s_nvs;
@@ -60,6 +60,8 @@ void config_init(void)
 	    tmp.magic == CFG_MAGIC && tmp.version == CFG_VERSION &&
 	    tmp.crc == cfg_crc(&tmp)) {
 		s_cfg = tmp;
+		s_cfg.apn[sizeof(s_cfg.apn) - 1] = 0;
+		s_cfg.host[sizeof(s_cfg.host) - 1] = 0;
 		printf("config: loaded from NVS (rx_hours=%u ch=%u ack=%u)\n",
 		       s_cfg.rx_hours, s_cfg.channel, s_cfg.ack_enable);
 	} else {

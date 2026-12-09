@@ -10,6 +10,7 @@ listed, grouped by type.
 import argparse
 import collections
 import json
+import math
 import os
 import re
 import sys
@@ -138,15 +139,16 @@ def footprint_checks(nl, placement):
                 if not board.inside_board(cx, cy):
                     probs.append('%s courtyard corner (%.2f, %.2f) is outside the board outline' % (ref, cx, cy))
                     break
-        for hx, hy in board.HOLES:
+        for hx, hy, _, check_r, _, kind in board.ALL_HOLES:
             nx, ny = min(max(hx, x0), x1), min(max(hy, y0), y1)      # closest bbox point to the hole
-            if (nx - hx) ** 2 + (ny - hy) ** 2 < board.HOLE_CHECK_R ** 2:
-                probs.append('%s courtyard is within %.2f mm of mounting hole (%.2f, %.2f)' % (ref, board.HOLE_CHECK_R, hx, hy))
+            if (nx - hx) ** 2 + (ny - hy) ** 2 < check_r ** 2:
+                probs.append('%s courtyard is within %.2f mm of %s (%.2f, %.2f)' % (ref, check_r, kind, hx, hy))
     probs += model_checks(nl)
     return probs
 
 
-NO_MODEL_OK = ('TestPoint:', 'oroc_v3:TestPin_', 'Connector:Tag-Connect_')    # nothing is soldered there
+NO_MODEL_OK = ('TestPoint:', 'oroc_v3:TestPin_', 'Connector:Tag-Connect_',    # nothing is soldered there
+               'Jumper:SolderJumper-')                                         # copper only
 MODEL_DIRS = [os.environ.get('KICAD10_3DMODEL_DIR', ''), os.environ.get('KICAD9_3DMODEL_DIR', ''),
               '/usr/share/kicad/3dmodels', '/usr/local/share/kicad/3dmodels']
 
@@ -191,6 +193,34 @@ def usb_geometry(doc):
                 probs.append('USB track on %s has width %.3f (class %.3f)' % (name, width, w))
         if name in board.USB_NETS and find(seg, 'layer')[1] not in ('F.Cu', 'B.Cu'):
             probs.append('USB track on %s is on inner layer %s' % (name, find(seg, 'layer')[1]))
+    return probs
+
+
+def reference_check(nl):
+    """References must be letters + digits: KiCad treats anything else ("C10A") as unannotated and
+    writes it as "C10A?" into the BOM, which then no longer matches the placement file."""
+    bad = sorted(r for r in nl.components if not re.fullmatch(r'[A-Z]+[0-9]+', r))
+    return ['reference %s is not letters + digits (KiCad exports it with a "?")' % r for r in bad]
+
+
+def via_in_pad_check(doc, nl, placement):
+    """No via hole may touch an SMD pad that is smaller than stitch.VIA_IN_PAD_MIN on either side.
+    JLCPCB leaves vias open on 4-layer boards, so a via in a small pad wicks the solder away (an open
+    joint under a module, a tombstoned 0402).  DRC does not look at this."""
+    import stitch
+    probs = []
+    pads = [p for p in stitch.pad_geometry(nl, placement)
+            if not p['tht'] and min(p['w'], p['h']) < stitch.VIA_IN_PAD_MIN and min(p['w'], p['h']) >= stitch.MIN_PAD]
+    for via in findall(doc, 'via'):
+        at = find(via, 'at')
+        vx, vy, r = float(at[1]), float(at[2]), float(find(via, 'drill')[1]) / 2
+        for p in pads:
+            x0, y0, x1, y1 = p['bbox']
+            dx, dy = max(x0 - vx, 0.0, vx - x1), max(y0 - vy, 0.0, vy - y1)
+            hole_gap = math.hypot(dx, dy) - r
+            if hole_gap < 0.12:
+                probs.append('via at (%.2f, %.2f) is %.3f mm from pad %s.%s [%s] (%.2f x %.2f mm; min 0.12 mm)'
+                             % (vx, vy, hole_gap, p['ref'], p['num'], p['net'], p['w'], p['h']))
     return probs
 
 
@@ -239,6 +269,8 @@ def run(save_board=True, do_render=True, strict=True):
     local = []
     for name, fn in (('outline', lambda: outline_check(doc)),
                      ('footprints', lambda: footprint_checks(nl, placement)),
+                     ('references', lambda: reference_check(nl)),
+                     ('via-in-pad', lambda: via_in_pad_check(doc, nl, placement)),
                      ('usb', lambda: usb_geometry(doc)),
                      ('hand-routed', lambda: hand_routed_check(d, doc))):
         probs = fn()

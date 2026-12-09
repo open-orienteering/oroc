@@ -14,11 +14,11 @@ def build():
     sh.add_sheet('MCU, modem, sensors', 'mcu_modem.kicad_sch', *U(90, 20), *U(50, 30), 3, mcu_modem.SHEET_UUID)
     sh.text('oroc_v3 overview', U(20, 12), size=3.0, bold=True)
     sh.text('Sheet 2 - Power and USB\n'
-            '  A  2x CR123A (hand-solder THT) / J1, VBUS disconnect (R1=10M: 0.6 uA)\n'
-            '  B  TPS62902 buck 3.90 V (+3V8, Basic ext-FB 3.0 uA), J2 shunt (hand-solder)\n'
-            '  C  XC6206 3.3 V main LDO (+3.3V) + USB-only 3.3 V LDO (+3V3_USB)\n'
+            '  A  2x CR123A holder / J1, VBUS disconnect (R1=1M: 6 uA, RB168MM-40 D1)\n'
+            '  B  TPS62902 buck 3.90 V (+3V8, Basic ext-FB 3.0 uA), JP1 solder bridge || J2\n'
+            '  C  XC6206 3.3 V main LDO (+3.3V) + MCP1703 18 V USB-only LDO (+3V3_USB)\n'
             '  D  USB-C (MCU-only) + SRV05-4 Preferred ESD + VBUS_DET\n'
-            '  E  CH340K 3.3 V USB-UART bridge + auto-reset (R12=1k for ROM bootloader)\n'
+            '  E  CH340K 3.3 V USB-UART bridge + auto-reset (R12/R13=100R, R16=100k, R17=10k)\n'
             '\n'
             'Sheet 3 - MCU, modem, sensors\n'
             '  F  CC2340R5 module (direct +3.3V), SWD, VOLTMETER, P25Q16H 2 MB OTA flash\n'

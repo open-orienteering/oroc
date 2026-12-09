@@ -2,8 +2,8 @@
 
     python3 tools/pcbgen/generate.py            # write the board
     python3 tools/pcbgen/generate.py --route    # ... and autoroute the nets that are not hand-routed
-    python3 tools/pcbgen/generate.py --check    # ... and run DRC/parity/outline gates, stats, renders
-    python3 tools/pcbgen/generate.py --fab      # ... and write JLCPCB gerbers/drill/CPL/BOM to fab/
+    python3 tools/pcbgen/generate.py --route --check          # ... full board (cached autoroute), DRC/parity/outline gates, stats, renders
+    python3 tools/pcbgen/generate.py --route --check --fab    # ... and write JLCPCB gerbers/drill/CPL/BOM to fab/ (--fab refuses without --route)
 
 Inputs: the schematic (netlist via kicad-cli), placement.py, labels.py, pad_options.py,
 board.py and routes/locked.kicad_tracks (all but board.py are read back from the GUI).
@@ -198,7 +198,13 @@ def main(argv=None):
     ap.add_argument('--fab', action='store_true', help='write JLCPCB gerbers/drill/CPL/BOM to fab/ (after the checks)')
     ap.add_argument('--no-upgrade', action='store_true', help='keep the KiCad 9 dialect (skip kicad-cli pcb upgrade)')
     a = ap.parse_args(argv)
+    if a.fab and not a.route:
+        # Without --route the board is written with the hand-routed copper only; fab files made from it
+        # would be an unrouted board that looks complete.  (--route re-uses the cached routes.)
+        ap.error('--fab needs --route: python3 tools/pcbgen/generate.py --route --check --fab')
     write_board(upgrade=not a.no_upgrade)
+    if not a.route:
+        print('NOTE: board written WITHOUT the autorouted copper (hand-routed tracks only); add --route for the full board')
     if a.route:
         import autoroute
         autoroute.run(reroute=a.reroute, passes=a.passes, route_all=a.route_all)
@@ -210,7 +216,7 @@ def main(argv=None):
         import fab
         if rc:
             print('fab: NOTE the checks did not pass; these outputs are for review only')
-        fab.run()
+        rc = fab.run() or rc
     return rc
 
 

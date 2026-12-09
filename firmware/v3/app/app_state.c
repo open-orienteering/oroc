@@ -150,6 +150,29 @@ void app_run_selftest(void)
 	}
 }
 
+static void run_modem_op(void (*fn)(void))
+{
+	bool was_rx = (power_mode() == POWER_RX);
+	if (was_rx) {
+		radio_srr_stop();
+		power_rx_cancel();
+		for (int i = 0; i < 100 && radio_srr_busy(); i++) {
+			vTaskDelay(pdMS_TO_TICKS(10));
+		}
+	}
+	power_set_mode(POWER_MODEM);
+	fn();
+	power_set_mode(POWER_IDLE);
+#if OROC_BLE
+	if (was_rx) {
+		ble_term_set_enabled(true);
+	}
+#endif
+}
+
+static void op_modem_test(void) { (void)modem_test_attach(); }
+static void op_modem_send(void) { (void)modem_send_punch(); }
+
 void app_state_handle(const app_event_t *ev)
 {
 	switch (ev->type) {
@@ -198,18 +221,10 @@ void app_state_handle(const app_event_t *ev)
 			app_enter_rx(ev->u.console.arg ? ev->u.console.arg : config_get()->rx_hours);
 			break;
 		case APP_CMD_MODEM_TEST:
-			power_set_mode(POWER_MODEM);
-			radio_srr_stop();
-			modem_test_attach();
-			if (power_mode() == POWER_MODEM) {
-				power_set_mode(POWER_IDLE);
-			}
+			run_modem_op(op_modem_test);
 			break;
 		case APP_CMD_MODEM_SEND:
-			power_set_mode(POWER_MODEM);
-			radio_srr_stop();
-			modem_send_punch();
-			power_set_mode(POWER_IDLE);
+			run_modem_op(op_modem_send);
 			break;
 		case APP_CMD_MODEM_ON:
 			modem_console_on();
@@ -221,16 +236,10 @@ void app_state_handle(const app_event_t *ev)
 			modem_console_at_exec();
 			break;
 		case APP_CMD_MODEM_DNS:
-			power_set_mode(POWER_MODEM);
-			radio_srr_stop();
-			modem_console_dns_exec();
-			power_set_mode(POWER_IDLE);
+			run_modem_op(modem_console_dns_exec);
 			break;
 		case APP_CMD_MODEM_SCAN:
-			power_set_mode(POWER_MODEM);
-			radio_srr_stop();
-			modem_console_scan_exec();
-			power_set_mode(POWER_IDLE);
+			run_modem_op(modem_console_scan_exec);
 			break;
 		case APP_CMD_SELFTEST:
 			app_run_selftest();

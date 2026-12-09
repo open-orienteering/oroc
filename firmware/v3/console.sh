@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Attach to the oroc_v2 console.
+# Attach to the oroc_v3 console.
 #
-# Default: USB serial (CP2102N) at 115200.
+# Default: USB serial (CH340K) at 115200.
 #   ./console.sh
 #   PORT=/dev/ttyUSB0 ./console.sh
 #

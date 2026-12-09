@@ -16,7 +16,11 @@ import footprints as F
 NET = 'GND'
 VIA_SIZE, VIA_DRILL = 0.45, 0.3
 STUB_WIDTH = 0.2
-VIA_IN_PAD_MIN = 1.0          # pads at least this big (both sides) get the via in the pad
+# Only real thermal pads (both sides >= 2 mm: the modem's ground pads, the CH340K exposed pad) get a via
+# in the pad.  JLCPCB does not fill vias on 4-layer boards, so a via in a capacitor or connector pad
+# pulls solder away from the joint; those pads get a via beside them instead.  checks.py enforces the
+# same limit on every via on the board.
+VIA_IN_PAD_MIN = 2.0
 MIN_PAD = 0.15                # smaller "pads" are footprint artefacts (EasyEDA dummy pads)
 PAD_GAP = 0.1                 # via copper to own pad edge
 CLEARANCE = 0.15              # copper to copper, other nets
@@ -101,6 +105,9 @@ def _locked_copper():
         if not isinstance(it, list):
             continue
         if it[0] == 'segment':
+            net = find(it, 'net')
+            if net and net[1] == NET:          # a hand-routed GND track is no obstacle for a GND via
+                continue
             a, b, w = find(it, 'start'), find(it, 'end'), find(it, 'width')
             segs.append((float(a[1]), float(a[2]), float(b[1]), float(b[2]), float(w[1])))
         elif it[0] == 'via':
@@ -146,8 +153,8 @@ class _Obstacles:
                 out += self.cells.get((cx + i, cy + j), [])
         return out
 
-    def via_ok(self, x, y, own):
-        if not board.inside_board(x, y, EDGE) or board.near_hole(x, y, board.HOLE_CHECK_R):
+    def via_ok(self, x, y, own=None):
+        if not board.inside_board(x, y, EDGE) or board.near_hole(x, y):
             return False
         for _, _, (x0, y0, x1, y1), disallow in board.RULE_AREAS:       # vias span all layers
             if 'vias' in disallow and x0 - R < x < x1 + R and y0 - R < y < y1 + R:
@@ -156,7 +163,7 @@ class _Obstacles:
             if p is own:
                 continue
             if p['net'] == NET and not p['tht']:
-                need = R + MARGIN if p['ref'] == own['ref'] else 0.0      # own net: just do not overlap it
+                need = R + MARGIN if (own is not None and p['ref'] == own['ref']) else 0.0
                 if need and _dist_rect(x, y, p['bbox']) < need:
                     return False
                 continue
@@ -229,9 +236,50 @@ def plan(nl, placement, verbose=True):
             continue
         placed.append(chosen[:2])
         out.append((p['ref'], p['num'], chosen[0], chosen[1], p['side'], chosen[2]))
+
+    # RF coplanar GND via fence along U7.ANT_MAIN -> C13/R21/C14 -> J5 (U.FL) + guard ring around J5
+    fence_pts = []
+    if 'J5' in placement and 'U7' in placement:
+        x_rf, y_j5 = placement['J5'][0], placement['J5'][1]
+        y_u7 = placement['U7'][1]
+        # Flanking columns along the 50 ohm microstrip & pi-matching network
+        y = y_u7 + 8.6
+        idx = 0
+        while y <= y_j5 - 2.3:
+            fence_pts.append(('RF_FENCE', 'L%d' % idx, round(x_rf - 1.95, 3), round(y, 3)))
+            fence_pts.append(('RF_FENCE', 'R%d' % idx, round(x_rf + 2.40, 3), round(y, 3)))
+            y += 1.45
+            idx += 1
+        # U-shaped GND via guard ring framing J5 (left, right, and bottom exit)
+        for k, dy in enumerate((-1.6, 0.0, 1.6, 3.2)):
+            fence_pts.append(('RF_FENCE', 'JL%d' % k, round(x_rf - 3.15, 3), round(y_j5 + dy, 3)))
+            fence_pts.append(('RF_FENCE', 'JR%d' % k, round(x_rf + 3.15, 3), round(y_j5 + dy, 3)))
+        for k, dx in enumerate((-1.6, 0.0, 1.6)):
+            fence_pts.append(('RF_FENCE', 'JB%d' % k, round(x_rf + dx, 3), round(y_j5 + 3.45, 3)))
+    # 2.4 GHz U6 antenna-keepout boundary GND stitch row (left edge of antenna keepout)
+    if 'U6' in placement:
+        x_edge = board.RULE_AREAS[0][2][0] - 0.55
+        y0_a, y1_a = board.RULE_AREAS[0][2][1], board.RULE_AREAS[0][2][3]
+        y = y0_a + 0.5
+        idx = 0
+        while y <= y1_a - 0.5:
+            fence_pts.append(('ANT_FENCE', 'A%d' % idx, round(x_edge, 3), round(y, 3)))
+            y += 1.5
+            idx += 1
+
+    n_fence = 0
+    for ref, tag, vx, vy in fence_pts:
+        if any(math.hypot(vx - qx, vy - qy) < VIA_VIA for qx, qy in placed):
+            continue
+        if not obs.via_ok(vx, vy, None):
+            continue
+        placed.append((vx, vy))
+        out.append((ref, tag, vx, vy, 'F', None))
+        n_fence += 1
+
     if verbose:
-        print('stitch: %d GND vias (%d via-in-pad); no room at: %s' % (
-            len(out), sum(1 for o in out if o[5] is None), ', '.join(failed) or '-'))
+        print('stitch: %d GND vias (%d via-in-pad, %d RF/antenna fence); no room at: %s' % (
+            len(out), sum(1 for o in out if o[5] is None) - n_fence, n_fence, ', '.join(failed) or '-'))
     return out
 
 

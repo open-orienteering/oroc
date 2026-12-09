@@ -1,14 +1,13 @@
-# oroc_v3 firmware (WIP)
+# oroc_v3 firmware
 
 Low-power SRR receiver / hardware-validation firmware for the **oroc_v3** board
-(CC2340R5 RF-BM-2340B1 + A7683E + P25Q16H 2 MB SPI NOR flash + LIS2DH12TR +
-DRV5032FA + buzzer).
+(CC2340R5 RF-BM-2340B1 + A7683E + LIS2DH12 + DRV5032 + buzzer).
 
 - **RTOS:** FreeRTOS (bundled in SimpleLink LPF3 SDK)
 - **Toolchain:** TI Arm Clang 4.0.4 LTS (`tiarmclang`)
 - **Radio:** TI RCL proprietary 250 kbps MSK (CC2500 / SRR interop) — same PHY
-  and ACK timing as [`../v1-eval/cc2340-srr`](../v1-eval/cc2340-srr) (proven on v1)
-- **Console:** USB-UART (CP2102N) + SEGGER RTT + **BLE terminal** (same console
+  and ACK timing as [`../cc2340-srr`](../cc2340-srr) (proven on v1)
+- **Console:** USB-UART (CH340K) + SEGGER RTT + **BLE terminal** (same console
   over the air, TI Data Stream service, "oroc")
 - **Protocol:** [open-orienteering/srr-protocol](https://github.com/open-orienteering/srr-protocol)
 
@@ -18,7 +17,7 @@ DRV5032FA + buzzer).
 cd code/fw
 ./tools/setup-env.sh     # once: ticlang, SysConfig, SDK ticlang libs, cc2340-bsl
 ./build.sh
-./flash.sh               # USB-SBL (v2)  — or: JLINK=1 ./flash.sh (SWD)
+./flash.sh               # USB-SBL       — or: JLINK=1 ./flash.sh (SWD)
 ./console.sh             # USB serial    — or: RTT=1 RESET=1 ./console.sh
 ./console.sh -c "vbat"   # one-shot command, prints the reply and exits
 ./host/ble_term.py       # same console over BLE (needs bleak; setup-env installs it)
@@ -26,18 +25,30 @@ cd code/fw
 
 **Flashing on battery power:** `JLINK=1 ./flash.sh` works with cells in and no
 USB; the probe only senses VTref from J4 and the board is already powered.
-(USB-SBL flashing needs the CP2102N, hence USB.) **Console over J-Link:**
+(USB-SBL flashing needs the CH340K, hence USB.) **Console over J-Link:**
 `RTT=1 ./console.sh` is the J-Link "serial monitor" (SEGGER RTT, interactive,
 `RESET=1` to capture the boot banner) — no USB cable or UART needed, and it
 keeps working while the UART is handed to the modem.
 
-USB flashing needs (a) our CCFG on the module — fresh RF-star modules get it
-with one `JLINK=1 ./flash.sh` over J4 — and (b) **R12 ≤ 1k** (v2 boards were
-built with 10k, which stops the ROM bootloader from hearing the host; see
-`docs/v2-pinmap.md`). Every flash, either path, mass-erases the chip including
-the NVS config sector: re-run `cfg set …` / `cfg save` afterwards.
+USB flashing needs our CCFG on the module — fresh RF-star modules get it with
+one `JLINK=1 ./flash.sh` over J4. **Do that first flash with no cells and no
+SIM fitted, and start it right after applying power**: the factory firmware of
+the module may drive `MODEM_EN` (DIO15) and the buzzer pin (DIO14) high and
+pull `MODEM_PWRKEY` (DIO18) up; see `docs/ordering.md`, "First power-up".
+(v3 has R12 = 100R; v2 boards were built with 10k, which
+stopped the ROM bootloader from hearing the host.) Every flash, either path,
+mass-erases the chip including the NVS config sector: re-run `cfg set …` /
+`cfg save` afterwards.
 
-Then type `help` / `selftest`. Bench checklist: [`tools/BENCH.md`](tools/BENCH.md).
+A reset from outside (reset pin, debugger) with the modem running is followed
+by a PWRKEY shutdown of the modem at boot (a few seconds before the prompt).
+A fatal error (stack overflow, HardFault) opens the modem switch and resets
+the MCU after about half a second (`APP_DEFS='-DOROC_HALT_ON_FATAL'` halts
+instead, for a debugger). Every boot discharges the modem supply (0.7 s).
+
+Then type `help` / `selftest`. First power-up and the bench checks for v3 are in
+[`../../docs/ordering.md`](../../docs/ordering.md); [`tools/BENCH.md`](tools/BENCH.md) is the v2 bring-up log
+(SW2, SW3, SIM7080G) and does not apply to this board.
 
 v1 CC2340 bring-up (J-Link + RTT): `./tools/verify_v1.sh`
 
@@ -47,7 +58,7 @@ v1 CC2340 bring-up (J-Link + RTT): `./tools/verify_v1.sh`
 |------|----------------|-------|
 | IDLE | boot (default), `rx off`, RX hours elapsed, magnet long-hold | MCU standby allowed; wake on shake / Hall / VBUS |
 | RX | shake, `rx on [h]`, magnet long-hold, `boot_rx=1` | Continuous SRR listen + ACK; ~5–8 mA |
-| MODEM | `modem test` / `modem send` | UART remuxed to SIM7080G; RX paused |
+| MODEM | `modem test` / `modem send` | UART remuxed to A7683E; SRR RX stopped (returns to IDLE) |
 
 Shake = N accelerometer interrupts within T seconds (defaults 3 / 2 s, `acc thr`).
 
@@ -78,8 +89,8 @@ switch likewise with `hall watch`.
 | short (< 1.5 s) | print a status line (battery, mode) | one 2200 Hz chirp |
 | hold (≥ 1.5 s) | toggle RX mode | RX on: 1800/2400/3000 Hz rising; RX off: 3000/1800 Hz falling |
 
-So "two different sounds" on each wave = the chirp when the magnet arrives,
-then (if held) the rising or falling melody when the mode flips. Shake
+So a short wave chirps when the magnet is released (< 1.5 s); holding it
+(≥ 1.5 s) plays the rising or falling melody when RX mode flips. Shake
 (N accelerometer interrupts within T s) also enters RX.
 
 ## BLE terminal
@@ -119,7 +130,8 @@ app/ble/       ble_term.c (console <-> Data Stream bridge), osal_icall_ble.c
 oroc_fw.syscfg FreeRTOS + BLE (peripheral, no bonding) + GPIO/UART/I2C/ADC/PWM/NVS
                + CCFG (bootloader, LF RCOSC — the module has no 32 kHz crystal)
 tools/         env.sh, setup-env.sh, BENCH.md
-host/          rtt_console.py, ble_term.py, srr_dongle_tail.py, usb_cmd.py
+host/          rtt_console.py, ble_term.py, sbl_enter.py, srr_frame.py,
+               srr_dongle_tail.py, usb_cmd.py
 ```
 
 Build knobs (`make APP_DEFS=...`): `-DOROC_NO_SRR=1` skips the SRR radio
@@ -128,7 +140,7 @@ isolating radio problems, not for use.
 
 ## Pin map
 
-See [`../../docs/rev-v3.md`](../../docs/rev-v3.md). CCFG: serial bootloader
+See [`../../docs/v3-pinmap.md`](../../docs/v3-pinmap.md). CCFG: serial bootloader
 index **2** (DIO22 RX / DIO20 TX), backdoor **DIO23** active low.
 
 ## Phase 2 (not in this tree yet)
@@ -136,15 +148,15 @@ index **2** (DIO22 RX / DIO20 TX), backdoor **DIO23** active low.
 BLE configuration service (the terminal is the first step), server protocol,
 OTA, duty-cycled RX.
 
-## Hardware changes for the next board revision (v3)
+## Hardware changes found during v2 bring-up (both are in v3)
 
-Found during v2 bring-up; do not spin a new PCB without these.
+Kept as the record of why v3 has R12 = 100R and the SPI flash U13.
 
 1. **R12 10k → 1k** (CP2102N TXD → DIO22 `CC_USB_RX`). The CC2340 ROM
    bootloader puts a pull-up on its RX pin; through 10k the bridge cannot pull
    the pin low and `./flash.sh` never gets the sync ACK. 1k verified
    sufficient (full cc2340-bsl flow passes with the pull-up defeated). R13 can
-   stay 10k. Details: `docs/v2-pinmap.md`, `tools/BENCH.md` (2026-11-06).
+   stay 10k. Details: `tools/BENCH.md` (2026-11-06).
    v2 boards: rework R12 by hand.
 2. **Add a 1–2 MB SPI NOR flash** (e.g. W25Q16/W25Q32, SOIC-8 or USON, ~€0.3)
    on a spare SPI0 pin set, powered from +3V3 with a hold/CS pull-up, for OTA
@@ -156,7 +168,3 @@ Found during v2 bring-up; do not spin a new PCB without these.
    candidates vs. the modem UART/RTS/CTS and bootloader pins (DIO11/12/13/24
    are the ROM bootloader's SPI set for `serialIoCfgIndex` 2 and must idle
    high / not be driven during boot).
-
-Smaller items to review at the same time: TP for `MODEM_PWRKEY` already exists
-(TP15); consider a pull-down on `MODEM_STATUS` (DIO19) so it does not float
-when U8 is unpowered (handled in firmware for now).

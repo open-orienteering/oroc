@@ -132,7 +132,9 @@ def footprint_labels(doc):
             if not at:
                 continue
             rot = float(at[3]) if len(at) > 3 else 0.0
-            props[p[1]] = (float(at[1]), float(at[2]), rot)
+            hide = find(p, 'hide')
+            hidden = p[1] == 'Reference' and hide is not None and (len(hide) < 2 or hide[1] == 'yes')
+            props[p[1]] = (float(at[1]), float(at[2]), rot) + (('hide',) if hidden else ())
         if props:
             labels[ref] = props
     return labels

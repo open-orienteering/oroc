@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the oroc_v2 FreeRTOS firmware.
+# Build the oroc_v3 FreeRTOS firmware.
 #
 #   ./build.sh
 #   CLEAN=1 ./build.sh

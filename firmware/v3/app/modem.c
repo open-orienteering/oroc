@@ -3,8 +3,12 @@
 #include "uart_mux.h"
 #include "config.h"
 #include "punch_store.h"
+#include "battery.h"
+#include "buzzer.h"
 
 #include <ti/drivers/GPIO.h>
+#include <ti/devices/DeviceFamily.h>
+#include DeviceFamily_constructPath(driverlib/pmctl.h)
 #include <FreeRTOS.h>
 #include <task.h>
 #include <stdio.h>
@@ -27,15 +31,126 @@ static int at_expect(const char *cmd, const char *expect, uint32_t timeout_ms)
 	return 0;
 }
 
-void modem_init(void)
+/*
+ * VBAT_MODEM switching (SIMCom A7683E HD V1.04: the supply must be below 100 mV for at least
+ * 2 s before it is applied again).
+ *
+ *   off:  inputs of the module low -> MODEM_EN = 0 -> 450 ms for Q11 to open completely (gate:
+ *         2 uF / R38 100k; no current through Q11 and Q13 at the same time) -> MODEM_DISCH = 1
+ *         (DIO7 -> Q13 / R27 100R; below 100 mV after ~60 ms).  MODEM_DISCH then stays high for
+ *         MODEM_OFF_MIN_MS so the capacitor bank cannot creep back up, and is released by
+ *         modem_poll() (R43 would otherwise cost 33 uA for good).
+ *   on:   wait out MODEM_OFF_MIN_MS, MODEM_DISCH = 0, then MODEM_EN = 1.
+ *
+ * Only the app task switches these two pins; modem_boot_hold() runs before the scheduler.
+ */
+#define MODEM_OFF_MIN_MS       2500u
+/*
+ * Battery gate (2 x CR123A, no USB).  The open-circuit voltage of Li-MnO2 says little about a
+ * weak or cold pack, so there are two checks: open circuit before the switch closes and under
+ * load once the module has booted.  Starting values, not yet tuned on a board.
+ */
+#define MODEM_BATT_MIN_MV      5000u   /* open circuit */
+#define MODEM_BATT_MIN_LOAD_MV 4600u   /* module running, ~0.3 s average (R18/R19/C21) */
+#define MODEM_BATT_SETTLE_MS   1500u   /* divider settling after a cold start (tau 0.32 s) */
+
+static TickType_t s_en_low_tick;
+static bool s_en_high;
+static bool s_disch_held;
+
+bool modem_en_is_high(void) { return s_en_high; }
+
+/* Nothing may feed the module once its supply is gone (UART_TX -> R30/R31, DTR -> R32/R33). */
+static void modem_inputs_low(void)
 {
-	/* High-side load switch OFF at boot (~0 uA shelf current), lines low. */
-	GPIO_write(CONFIG_GPIO_MODEM_EN, 0);
 	GPIO_write(CONFIG_GPIO_MODEM_PWRKEY, 0);
 	GPIO_write(CONFIG_GPIO_MODEM_DTR, 0);
+	uart_mux_modem_tx(false);
+}
+
+static void modem_cut_and_discharge(void)
+{
+	modem_inputs_low();
+	s_en_high = false;
+	GPIO_write(CONFIG_GPIO_MODEM_EN, 0);
+	GPIO_write(CONFIG_GPIO_MODEM_DISCH, 0);
+	s_disch_held = false;
+	/* Wait for Q11 to open completely before discharging. */
+	vTaskDelay(pdMS_TO_TICKS(450));
+	GPIO_write(CONFIG_GPIO_MODEM_DISCH, 1);
+	s_disch_held = true;
+	vTaskDelay(pdMS_TO_TICKS(250));
+	s_en_low_tick = xTaskGetTickCount();
+}
+
+/* App loop (every 20 ms): let go of the discharge FET once the off time has passed. */
+void modem_poll(void)
+{
+	static bool gone_seen;
+	static TickType_t gone_since;
+
+	if (s_disch_held && (xTaskGetTickCount() - s_en_low_tick) >= pdMS_TO_TICKS(MODEM_OFF_MIN_MS)) {
+		GPIO_write(CONFIG_GPIO_MODEM_DISCH, 0);
+		s_disch_held = false;
+	}
+	/* Module left on and then gone by itself (AT+CPOF from the console, under-voltage): no reason
+	 * to keep the switch closed and UART_TX high (0.34 mA in R30/R31 + 70 uA in R38..R40). */
+	if (s_en_high && !modem_status()) {
+		TickType_t now = xTaskGetTickCount();
+		if (!gone_seen) {
+			gone_seen = true;
+			gone_since = now;
+		} else if ((now - gone_since) >= pdMS_TO_TICKS(500)) {
+			gone_seen = false;
+			printf("modem: module is off, opening the supply switch\n");
+			modem_cut_and_discharge();
+		}
+	} else {
+		gone_seen = false;
+	}
+}
+
+/*
+ * main(), right after Board_init() and before the scheduler.  A reset of the MCU alone releases
+ * MODEM_EN, and R40 then opens Q11 within ~100 ms under a module that is still running.
+ * After a reset from outside (reset pin: USB auto-reset, Tag-Connect; debugger) with the module
+ * up (STATUS low), take MODEM_EN back so that modem_init() can shut the module down with PWRKEY
+ * instead of pulling its supply.
+ * Not after a power-on or brown-out reset (the battery may be the reason) and not after a reset
+ * the firmware caused itself (app_fatal() has opened the switch; a crash loop must not keep the
+ * module powered).
+ */
+void modem_boot_hold(void)
+{
+	uint32_t why = PMCTLGetResetReason();
+	uint32_t src = why & PMCTL_RSTSTA_RESETSRC_M;
+	uint32_t sys = why & PMCTL_RSTSTA_SYSSRC_M;
+	/* SWCU193A Table 8-1: after a pin reset SYSSRC is "x" (left over from an earlier system reset). */
+	bool pin = src == PMCTL_RSTSTA_RESETSRC_PINRESET && (why & PMCTL_RSTSTA_TSDEV_M) == 0;
+	bool dbg = src == PMCTL_RSTSTA_RESETSRC_SYSRESET &&
+	           (sys == PMCTL_RSTSTA_SYSSRC_SWDRSTEV || sys == PMCTL_RSTSTA_SYSSRC_CPURSTEV);
+	if ((pin || dbg) && GPIO_read(CONFIG_GPIO_MODEM_STATUS) == 0) {
+		GPIO_write(CONFIG_GPIO_MODEM_DISCH, 0);
+		GPIO_write(CONFIG_GPIO_MODEM_EN, 1);
+		s_en_high = true;
+	}
+}
+
+void modem_init(void)
+{
 	/* R37 (100k external PU to +3.3V) pulls DIO9 high when modem is off;
 	 * Q10 pulls DIO9 low when A7683E VDD_EXT (1.8 V) is up. */
 	GPIO_setConfig(CONFIG_GPIO_MODEM_STATUS, GPIO_CFG_INPUT | GPIO_CFG_IN_NOPULL);
+	if (s_en_high) {
+		printf("modem: still running after a reset of the MCU, shutting it down\n");
+		modem_power_off();
+	} else {
+		/*
+		 * Always, not only when STATUS is low: after a reset the module may already be off
+		 * while its capacitor bank still holds charge.  Costs 0.7 s at boot.
+		 */
+		modem_cut_and_discharge();
+	}
 }
 
 bool modem_status(void)
@@ -46,53 +161,107 @@ bool modem_status(void)
 
 int modem_power_on(void)
 {
-	if (modem_status()) {
+	if (s_en_high && modem_status()) {
 		return 0;
 	}
-	/* Enable Q11 high-side load switch (+3V8 -> VBAT_MODEM, ~3 ms soft-start). */
+	if (s_en_high) {
+		/*
+		 * Supply on but the module is off (it shut itself down, or AT+CPOF from the
+		 * console): start again from a discharged rail rather than pulsing PWRKEY into
+		 * a module in an unknown state.
+		 */
+		modem_cut_and_discharge();
+	}
+	/* Refuse to enable the modem on a depleted battery pack to avoid brown-out loops. */
+	bool on_battery = !battery_vbus_present();
+	if (on_battery) {
+		TickType_t up = xTaskGetTickCount();
+		if (up < pdMS_TO_TICKS(MODEM_BATT_SETTLE_MS)) {
+			vTaskDelay(pdMS_TO_TICKS(MODEM_BATT_SETTLE_MS) - up);
+		}
+		uint16_t mv = battery_mv();
+		if (mv < MODEM_BATT_MIN_MV) {
+			printf("modem: low battery (%u mV < %u mV), refusing power-on\n", mv, MODEM_BATT_MIN_MV);
+			buzzer_pattern(BUZZ_LOW_BATT);
+			return -1;
+		}
+	}
+	/* Minimum off-time below 100 mV (+1 tick: vTaskDelay rounds down). */
+	TickType_t off_ticks = xTaskGetTickCount() - s_en_low_tick;
+	if (off_ticks < pdMS_TO_TICKS(MODEM_OFF_MIN_MS)) {
+		vTaskDelay(pdMS_TO_TICKS(MODEM_OFF_MIN_MS) - off_ticks + 1);
+	}
+	/* Discharge FET off before Q11 closes (~18 ms gate ramp into 188 uF). */
+	GPIO_write(CONFIG_GPIO_MODEM_DISCH, 0);
+	s_disch_held = false;
+	s_en_high = true;
 	GPIO_write(CONFIG_GPIO_MODEM_EN, 1);
 	vTaskDelay(pdMS_TO_TICKS(150));
 
 	printf("modem: PWRKEY pulse\n");
 	GPIO_write(CONFIG_GPIO_MODEM_PWRKEY, 1);
-	vTaskDelay(pdMS_TO_TICKS(1200));  /* A7683E: >500 ms */
+	vTaskDelay(pdMS_TO_TICKS(1200));  /* A7683E: >= 50 ms, well below the 2.5 s power-off press */
 	GPIO_write(CONFIG_GPIO_MODEM_PWRKEY, 0);
 
 	for (int i = 0; i < 50; i++) {
 		vTaskDelay(pdMS_TO_TICKS(200));
 		if (modem_status()) {
-			printf("modem: VDD_EXT up after %d ms\n", (i + 1) * 200);
+			printf("modem: STATUS low %d ms after the PWRKEY pulse\n", (i + 1) * 200);
+			/* Only now may UART_TX go high: the module's I/O supply is up. */
+			uart_mux_modem_tx(true);
 			vTaskDelay(pdMS_TO_TICKS(2500)); /* A7683E boot settle */
+			if (on_battery && !battery_vbus_present()) {
+				uint16_t mv = battery_mv();
+				if (mv < MODEM_BATT_MIN_LOAD_MV) {
+					printf("modem: battery sags to %u mV under load (< %u mV), powering off\n",
+					       mv, MODEM_BATT_MIN_LOAD_MV);
+					/* Shut down immediately — do not wait up to 15 s in modem_sync() while
+					 * the module starts LTE cell search / TX bursts on a sagging pack. */
+					modem_power_off();
+					buzzer_pattern(BUZZ_LOW_BATT);
+					return -1;
+				}
+			}
 			return 0;
 		}
 	}
 	printf("modem: VDD_EXT timeout (cutting VBAT_MODEM)\n");
-	GPIO_write(CONFIG_GPIO_MODEM_EN, 0);
+	modem_cut_and_discharge();
 	return -1;
+}
+
+/* Wait until STATUS shows the module off; true if it did within the time. */
+static bool modem_wait_off(uint32_t ms)
+{
+	for (uint32_t t = 0; t < ms; t += 20) {
+		if (!modem_status()) {
+			return true;
+		}
+		vTaskDelay(pdMS_TO_TICKS(20));
+	}
+	return !modem_status();
 }
 
 int modem_power_off(void)
 {
 	if (modem_status()) {
-		/* Graceful detach + power-down before cutting VBAT_MODEM. */
+		bool told = false;
 		if (uart_mux_get() == UART_MUX_MODEM) {
-			modem_at("AT+CPOF", NULL, 0, 2000);
+			char r[64];
+			/* A76XX AT Command Manual V1.12 §3.2.5: max response time 9000 ms. */
+			told = modem_at("AT+CPOF", r, sizeof(r), 9000) > 0 && strstr(r, "OK") != NULL;
+		}
+		uart_mux_modem_tx(false);
+		if (told) {
+			(void)modem_wait_off(10000);
 		} else {
 			GPIO_write(CONFIG_GPIO_MODEM_PWRKEY, 1);
-			vTaskDelay(pdMS_TO_TICKS(2500));
+			(void)modem_wait_off(3000);
 			GPIO_write(CONFIG_GPIO_MODEM_PWRKEY, 0);
-		}
-		for (int i = 0; i < 30; i++) {
-			vTaskDelay(pdMS_TO_TICKS(200));
-			if (!modem_status()) {
-				break;
-			}
+			(void)modem_wait_off(6000);
 		}
 	}
-	/* Park modem inputs LOW (0 uA through R30/R31 & R32/R33) and cut VBAT_MODEM. */
-	GPIO_write(CONFIG_GPIO_MODEM_DTR, 0);
-	GPIO_setConfig(OROC_UART_MODEM_TX_DIO, GPIO_CFG_OUT_STD | GPIO_CFG_OUT_LOW);
-	GPIO_write(CONFIG_GPIO_MODEM_EN, 0);
+	modem_cut_and_discharge();
 	return modem_status() ? -1 : 0;
 }
 
@@ -144,12 +313,18 @@ int modem_at(const char *cmd, char *resp, size_t resp_cap, uint32_t timeout_ms)
 }
 
 /*
- * The first "AT" after (re)taking the UART is regularly unanswered
- * (SIM7080G autobaud / first-edge sync); poke it quietly until it talks.
+ * The first "AT" after (re)taking the UART is regularly unanswered (seen on
+ * the SIM7080G of v2), and the A7683E UART is ready about 8 s after power-on:
+ * poke it quietly until it talks.
  */
 static int modem_sync(int tries)
 {
 	for (int i = 0; i < tries; i++) {
+		if (!modem_status()) {
+			/* Module dropped VDD_EXT (e.g. UVLO): stop driving UART_TX immediately. */
+			uart_mux_modem_tx(false);
+			return -1;
+		}
 		char resp[32];
 		if (modem_at("AT", resp, sizeof(resp), 500) > 0 && strstr(resp, "OK")) {
 			return 0;
@@ -169,7 +344,7 @@ void modem_console_on(void)
 	uart_mux_set(UART_MUX_MODEM);
 	int rc = modem_power_on();
 	uart_mux_set(UART_MUX_USB);
-	printf("modem on: %s\n", rc == 0 ? "ok" : "STATUS timeout");
+	printf("modem on: %s\n", rc == 0 ? "ok" : "failed (see above)");
 }
 
 void modem_console_off(void)
@@ -177,7 +352,7 @@ void modem_console_off(void)
 	uart_mux_set(UART_MUX_MODEM);
 	int rc = modem_power_off();
 	uart_mux_set(UART_MUX_USB);
-	printf("modem off: %s\n", rc == 0 ? "ok" : "STATUS still high");
+	printf("modem off: %s\n", rc == 0 ? "ok" : "modem still on (STATUS low)");
 }
 
 int modem_console_at_set(const char *cmd)
@@ -227,7 +402,7 @@ static int modem_session_begin(void)
 		uart_mux_set(UART_MUX_USB);
 		return -1;
 	}
-	if (modem_sync(5) == 0) {
+	if (modem_sync(25) == 0) {
 		return 0;
 	}
 	printf("modem: no AT response\n");
@@ -252,14 +427,35 @@ int modem_selftest(void)
 	return rc;
 }
 
+/* The SIM is read a few seconds after the UART answers: ask until it is ready. */
+static int modem_wait_sim(void)
+{
+	for (int i = 0; i < 10; i++) {
+		char resp[96];
+		if (modem_at("AT+CPIN?", resp, sizeof(resp), 3000) > 0) {
+			if (strstr(resp, "READY") != NULL) {
+				return 0;
+			}
+			if (strstr(resp, "SIM PIN") != NULL || strstr(resp, "SIM PUK") != NULL) {
+				printf("modem: SIM is locked (PIN/PUK)\n");
+				return -1;
+			}
+		}
+		vTaskDelay(pdMS_TO_TICKS(1000));
+	}
+	printf("modem: SIM not ready (inserted? contacts?)\n");
+	return -1;
+}
+
 static int modem_attach_script(void)
 {
 	const oroc_cfg_t *c = config_get();
 	char cmd[96];
 
 	if (at_expect("ATE0", "OK", 1000) != 0) return -1;
-	if (at_expect("AT+CPIN?", "READY", 3000) != 0) return -1;
-	if (at_expect("AT+CNMP=38", "OK", 2000) != 0) return -1;   /* LTE Cat-1 only */
+	if (modem_wait_sim() != 0) return -1;
+	/* LTE only.  The A7683E has no other mode and may answer ERROR: not a reason to give up. */
+	(void)at_expect("AT+CNMP=38", "OK", 2000);
 	snprintf(cmd, sizeof(cmd), "AT+CGDCONT=1,\"IP\",\"%s\"", c->apn);
 	if (at_expect(cmd, "OK", 2000) != 0) return -1;
 	if (at_expect("AT+CSQ", "OK", 2000) != 0) return -1;
@@ -311,6 +507,9 @@ int modem_test_attach(void)
 	return rc;
 }
 
+static const uint8_t *find_bytes(const uint8_t *h, size_t hn, const char *needle);
+static size_t modem_read_idle(uint8_t *buf, size_t cap, uint32_t first_ms, uint32_t idle_ms);
+
 int modem_send_punch(void)
 {
 	const oroc_cfg_t *c = config_get();
@@ -346,18 +545,29 @@ int modem_send_punch(void)
 		modem_session_end();
 		return -1;
 	}
-	snprintf(cmd, sizeof(cmd), "AT+CIPSEND=0,%u,\"%s\",%u", (unsigned)strlen(payload), c->host, c->port);
+	snprintf(cmd, sizeof(cmd), "AT+CIPSEND=0,%u,\"%s\",%u\r\n", (unsigned)strlen(payload), c->host, c->port);
+	int send_rc = -1;
 	{
-		char resp[64];
-		modem_at(cmd, resp, sizeof(resp), 2000);
-		modem_uart_write(payload, strlen(payload));
-		vTaskDelay(pdMS_TO_TICKS(500));
+		char resp[128];
+		modem_uart_write(cmd, strlen(cmd));
+		size_t n = modem_read_idle((uint8_t *)resp, sizeof(resp) - 1, 2000, 50);
+		resp[n] = 0;
+		if (find_bytes((uint8_t *)resp, n, ">") != NULL) {
+			modem_uart_write(payload, strlen(payload));
+			n = modem_read_idle((uint8_t *)resp, sizeof(resp) - 1, 5000, 150);
+			resp[n] = 0;
+			if (strstr(resp, "OK") != NULL || strstr(resp, "+CIPSEND:") != NULL) {
+				send_rc = 0;
+			}
+		} else {
+			printf("modem: CIPSEND no '>' prompt (%s)\n", resp);
+		}
 	}
 	at_expect("AT+CIPCLOSE=0", "OK", 3000);
 	at_expect("AT+NETCLOSE", "OK", 5000);
 	modem_session_end();
-	printf("modem: send done (%s)\n", payload);
-	return 0;
+	printf("modem: send %s (%s)\n", send_rc == 0 ? "done" : "FAILED", payload);
+	return send_rc;
 }
 
 /* ---- 'modem dns': round-trip UDP test against a public DNS server ---- */
@@ -487,21 +697,24 @@ static void dns_print_answer(const uint8_t *m, size_t len, uint16_t id)
 	}
 }
 
-static int modem_dns_run(void)
+#define DNS_RESP_CAP 256u
+#define DNS_PKT_CAP  512u
+
+/* resp / pkt come from the heap: 768 B more on the app task stack left 40 B of headroom. */
+static int modem_dns_query(char *resp, uint8_t *pkt)
 {
 	char cmd[128];
-	char resp[256];
-	uint8_t pkt[512];
 
 	if (modem_power_on() != 0) {
 		return -1;
 	}
-	if (modem_sync(5) != 0) {
-		printf("modem: no AT response\n");
+	if (modem_sync(25) != 0) {
+		printf("modem: no AT response, powering off\n");
+		modem_power_off();
 		return -1;
 	}
 	/* Reuse an already-active network context (A7683E AT+IPADDR). */
-	if (modem_at("AT+IPADDR", resp, sizeof(resp), 2000) <= 0 ||
+	if (modem_at("AT+IPADDR", resp, DNS_RESP_CAP, 2000) <= 0 ||
 	    strstr(resp, "+IPADDR:") == NULL || strstr(resp, "0.0.0.0") != NULL) {
 		printf("modem: attaching...\n");
 		if (modem_attach_script() != 0) {
@@ -518,7 +731,7 @@ static int modem_dns_run(void)
 	}
 
 	uint16_t id = (uint16_t)(xTaskGetTickCount() ^ 0x5A5A);
-	size_t qlen = dns_build_query(pkt, sizeof(pkt), s_dns_name, id);
+	size_t qlen = dns_build_query(pkt, DNS_PKT_CAP, s_dns_name, id);
 	if (qlen == 0) {
 		printf("dns: bad name '%s'\n", s_dns_name);
 		at_expect("AT+CIPCLOSE=0", "OK", 3000);
@@ -526,7 +739,7 @@ static int modem_dns_run(void)
 	}
 	snprintf(cmd, sizeof(cmd), "AT+CIPSEND=0,%u,\"%s\",53\r\n", (unsigned)qlen, s_dns_server);
 	modem_uart_write(cmd, strlen(cmd));
-	size_t n = modem_read_idle((uint8_t *)resp, sizeof(resp) - 1, 2000, 50);
+	size_t n = modem_read_idle((uint8_t *)resp, DNS_RESP_CAP - 1, 2000, 50);
 	resp[n] = 0;
 	if (find_bytes((uint8_t *)resp, n, ">") == NULL) {
 		printf("dns: no '>' prompt (%s)\n", resp);
@@ -535,16 +748,17 @@ static int modem_dns_run(void)
 	}
 	uint32_t t0 = xTaskGetTickCount();
 	modem_uart_write(pkt, qlen);
-	n = modem_read_idle((uint8_t *)resp, sizeof(resp) - 1, 3000, 50);
+	n = modem_read_idle((uint8_t *)resp, DNS_RESP_CAP - 1, 3000, 50);
 	resp[n] = 0;
 	printf("dns: sent %u B query for %s to %s:53 -> %s\n", (unsigned)qlen,
 	       s_dns_name, s_dns_server, find_bytes((uint8_t *)resp, n, "OK") ? "OK" : resp);
 
-	/* Poll A7683E manual RX buffer (AT+CIPRXGET=2,0,512). */
+	/* Poll the A7683E manual RX buffer.  400 B per read: header and "OK" must fit in pkt as well. */
 	int rc = -1;
 	for (int tries = 0; tries < 40; tries++) {
-		modem_uart_write("AT+CIPRXGET=2,0,512\r\n", 21);
-		n = modem_read_idle(pkt, sizeof(pkt), 1500, 60);
+		modem_uart_write("AT+CIPRXGET=2,0,400\r\n", 21);
+		n = modem_read_idle(pkt, DNS_PKT_CAP - 1, 1500, 60);
+		pkt[n] = 0;                     /* atoi() below must stop inside the buffer */
 		const uint8_t *h = find_bytes(pkt, n, "+CIPRXGET: 2,0,");
 		if (h == NULL) {
 			vTaskDelay(pdMS_TO_TICKS(250));
@@ -575,6 +789,21 @@ static int modem_dns_run(void)
 	return rc;
 }
 
+static int modem_dns_run(void)
+{
+	char *resp = pvPortMalloc(DNS_RESP_CAP);
+	uint8_t *pkt = pvPortMalloc(DNS_PKT_CAP);
+	int rc = -1;
+	if (resp != NULL && pkt != NULL) {
+		rc = modem_dns_query(resp, pkt);
+	} else {
+		printf("dns: out of heap\n");
+	}
+	if (pkt != NULL) vPortFree(pkt);
+	if (resp != NULL) vPortFree(resp);
+	return rc;
+}
+
 void modem_console_dns_exec(void)
 {
 	if (!s_dns_pending) {
@@ -583,8 +812,8 @@ void modem_console_dns_exec(void)
 	uart_mux_set(UART_MUX_MODEM);
 	int rc = modem_dns_run();
 	uart_mux_set(UART_MUX_USB);
-	printf("modem dns: %s (modem left on; 'modem off' to power down)\n",
-	       rc == 0 ? "PASS" : "FAIL");
+	printf("modem dns: %s (%s)\n", rc == 0 ? "PASS" : "FAIL",
+	       modem_status() ? "modem left on; 'modem off' to power down" : "modem is off");
 	s_dns_pending = false;
 }
 
@@ -839,11 +1068,23 @@ static bool parse_cpsi(const char *resp, const char *expect_plmn, scan_op_t *op)
 		strncpy(op->band, f[6], sizeof(op->band) - 1);
 		op->band[sizeof(op->band) - 1] = 0;
 	}
-	op->rsrq = (int16_t)atoi(f[10]);
-	op->rsrp = (int16_t)atoi(f[11]);
-	op->rssi = (int16_t)atoi(f[12]);
-	/* -140 dBm / 0 dBm is the SIM7080G sentinel right after attach before
-	 * L1 finishes its first RSRP measurement — let the caller poll again. */
+	int rsrq = atoi(f[10]);
+	int rsrp = atoi(f[11]);
+	int rssi = atoi(f[12]);
+	/* A76XX V1.12 reports positive raw LTE indices (RSRP=val-140, RSRQ=(val-40)/2,
+	 * RSSI=val-110; 255 = unknown), whereas some builds report negative dBm directly. */
+	if (rsrp > 0) {
+		if (rsrp >= 255) return false;
+		rsrp -= 140;
+		rsrq = (rsrq < 255) ? ((rsrq - 40) / 2) : -20;
+		rssi = (rssi < 255) ? (rssi - 110) : -110;
+	} else if (rsrp < -140) {
+		/* tenths-of-dBm build */
+		rsrp /= 10; rsrq /= 10; rssi /= 10;
+	}
+	op->rsrq = (int16_t)rsrq;
+	op->rsrp = (int16_t)rsrp;
+	op->rssi = (int16_t)rssi;
 	if (op->rsrp <= -140 || op->rsrp >= 0) {
 		return false;
 	}
@@ -852,7 +1093,6 @@ static bool parse_cpsi(const char *resp, const char *expect_plmn, scan_op_t *op)
 
 static const char *act_str(uint8_t act)
 {
-	if (act == 7) return "Cat-M";
 	if (act == 9) return "NB-IoT";
 	return "LTE";
 }
@@ -982,36 +1222,36 @@ static void modem_scan_run(void)
 		return;
 	}
 
-	char saved_bands[80] = { 0 };
-	bool bands_changed = false;
-
-	printf("scan: starting (%s bands%s)...\n",
-	       s_scan_eu ? "EU 1,3,8,20,28" : "all configured",
+	(void)s_scan_eu;   /* A7683E scans its EMEA bands natively; flag kept for CLI compatibility */
+	printf("scan: starting (all EMEA bands%s)...\n",
 	       s_scan_watch ? ", watch" : "");
 
 	if (uart_mux_set(UART_MUX_MODEM) != 0) {
 		printf("scan: UART mux failed\n");
 		goto out_free;
 	}
-	if (modem_power_on() != 0 || modem_sync(5) != 0) {
+	if (modem_power_on() != 0) {
 		uart_mux_set(UART_MUX_USB);
-		printf("scan: modem did not respond\n");
+		printf("scan: modem did not power up\n");
+		goto out_free;
+	}
+	if (modem_sync(25) != 0) {
+		modem_power_off();
+		uart_mux_set(UART_MUX_USB);
+		printf("scan: modem did not respond (powered off)\n");
 		goto out_free;
 	}
 
 	char resp[256];
 	modem_at("ATE0", resp, sizeof(resp), 1000);
-	if (modem_at("AT+CPIN?", resp, sizeof(resp), 3000) <= 0 || !strstr(resp, "READY")) {
+	if (modem_wait_sim() != 0) {
 		uart_mux_set(UART_MUX_USB);
-		printf("scan: SIM not ready\n");
+		printf("scan: SIM not ready (modem left on; 'modem off' to power down)\n");
 		goto out_free;
 	}
 	modem_at("AT+CNMP=38", resp, sizeof(resp), 2000);   /* LTE Cat-1 only */
-	/* A7683E covers EMEA bands B1/3/5/7/8/20/28 natively (no CAT-M CBANDCFG). */
-	(void)saved_bands;
-	(void)bands_changed;
 
-	/* Discover visible operators (can take ~20 s on EU bands, ~45 s on all). */
+	/* Discover visible operators (can take ~20–45 s). */
 	int got = modem_at_strict("AT+COPS=?", cops_buf, 1024, 90000);
 	uart_mux_set(UART_MUX_USB);
 
@@ -1081,11 +1321,6 @@ static void modem_scan_run(void)
 
 out_restore:
 	if (uart_mux_set(UART_MUX_MODEM) == 0 && modem_sync(3) == 0) {
-		if (bands_changed && saved_bands[0]) {
-			char cmd[112];
-			snprintf(cmd, sizeof(cmd), "AT+CBANDCFG=\"CAT-M\",%s", saved_bands);
-			modem_at(cmd, resp, sizeof(resp), 2000);
-		}
 		/* Return to automatic operator selection so normal attach works. */
 		modem_at_strict("AT+COPS=0", resp, sizeof(resp), 15000);
 	}

@@ -1,5 +1,5 @@
 /*
- * oroc_v2 firmware — FreeRTOS entry.
+ * oroc_v3 firmware — FreeRTOS entry.
  *
  * Tasks:
  *   app      — state machine + radio process + sensor poll
@@ -34,6 +34,7 @@
 #include <ti/drivers/NVS.h>
 #include <ti/devices/DeviceFamily.h>
 #include DeviceFamily_constructPath(driverlib/interrupt.h)
+#include DeviceFamily_constructPath(driverlib/pmctl.h)
 #include DeviceFamily_constructPath(inc/hw_ints.h)
 
 #include <FreeRTOS.h>
@@ -113,12 +114,14 @@ static void app_task(void *arg)
 		accel_poll();
 		hall_poll();
 		power_rx_expired();
+		modem_poll();
 	}
 }
 
 int main(void)
 {
 	Board_init();   /* Power_init + GPIO_init only */
+	modem_boot_hold();   /* first thing: Q11 opens ~100 ms after a reset released MODEM_EN */
 	/* TI drivers whose *_open() refuses until *_init() has run. */
 	ADC_init();
 	PWM_init();
@@ -132,18 +135,18 @@ int main(void)
 
 	s_app_q = xQueueCreate(APP_QUEUE_LEN, sizeof(app_event_t));
 	if (s_app_q == NULL) {
-		while (1) {}
+		app_fatal("init", "event queue");
 	}
 
 	BaseType_t ok;
 	/* Stacks come from FreeRTOS heap (see oroc_fw.syscfg heapSize). */
 	ok = xTaskCreate(app_task, "app", 640, NULL, 2, NULL);        /* words; see `mem` */
 	if (ok != pdPASS) {
-		while (1) {}
+		app_fatal("init", "app task");
 	}
 	ok = xTaskCreate(console_task, "console", 512, NULL, 1, NULL);
 	if (ok != pdPASS) {
-		while (1) {}
+		app_fatal("init", "console task");
 	}
 #if OROC_BLE && !defined(OROC_NO_BLE_INIT)
 	/* BLE stack task + BLEAppUtil task (pthreads, started with the scheduler). */
@@ -158,10 +161,22 @@ int main(void)
  * Fatal hooks: may run from any context (ISR, scheduler), so no printf and
  * no mutex — RTT only. The stack-trace lives in the debugger; this just
  * says which wall we hit.
+ *
+ * There is no watchdog, so a fatal error must not end in a silent loop with the
+ * modem supply switched on: open the modem switch, leave the text in the RTT
+ * buffer for about half a second, then reset.  The next boot discharges
+ * VBAT_MODEM (modem_init()).  Build with -DOROC_HALT_ON_FATAL to stop here
+ * instead when a debugger is attached.
  */
-static void die(const char *what, const char *detail)
+void app_fatal(const char *what, const char *detail)
 {
 	taskDISABLE_INTERRUPTS();
+	/* Plain register writes (GPIOLPF3.c): buzzer pin and modem RXD feed low, whatever the timer / UART do. */
+	GPIO_setConfig(CONFIG_GPIO_LGPTIMER_0_CH2, GPIO_CFG_OUT_STD | GPIO_CFG_OUT_LOW);
+	GPIO_setConfig(OROC_UART_MODEM_TX_DIO, GPIO_CFG_OUT_STD | GPIO_CFG_OUT_LOW);
+	GPIO_write(CONFIG_GPIO_MODEM_PWRKEY, 0);
+	GPIO_write(CONFIG_GPIO_MODEM_DISCH, 0);
+	GPIO_write(CONFIG_GPIO_MODEM_EN, 0);
 	SEGGER_RTT_WriteString(0, "\n!!! ");
 	SEGGER_RTT_WriteString(0, what);
 	if (detail) {
@@ -169,7 +184,13 @@ static void die(const char *what, const char *detail)
 		SEGGER_RTT_WriteString(0, detail);
 	}
 	SEGGER_RTT_WriteString(0, "\n");
+#if defined(OROC_HALT_ON_FATAL)
 	for (;;) {}
+#else
+	for (volatile uint32_t i = 0; i < 2000000u; i++) {}
+	PMCTLResetSystem();
+	for (;;) {}
+#endif
 }
 
 /*
@@ -186,10 +207,10 @@ void vApplicationMallocFailedHook(void)
 void vApplicationStackOverflowHook(TaskHandle_t t, char *name)
 {
 	(void)t;
-	die("stack overflow", name ? name : "?");
+	app_fatal("stack overflow", name ? name : "?");
 }
 
 void hard_fault_handler(void)
 {
-	die("HardFault", NULL);
+	app_fatal("HardFault", NULL);
 }

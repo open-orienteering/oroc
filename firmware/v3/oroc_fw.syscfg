@@ -21,11 +21,14 @@ system.modules["/freertos/FreeRTOS"].$static.heapSize = 0x5000;
 /* ======== GPIO (oroc_v3 board-specific) ======== */
 const GPIO = scripting.addModule("/ti/drivers/GPIO");
 
-function addGpioIn(name, dio, pull) {
+function addGpioIn(name, dio, pull, trigger) {
     const g = GPIO.addInstance();
     g.$name = name;
     g.mode = "Input";
     g.pull = pull || "None";
+    if (trigger) {
+        g.interruptTrigger = trigger;   /* edge only; armed by GPIO_enableInt() */
+    }
     g.gpioPin.$assign = dio;
     return g;
 }
@@ -40,11 +43,13 @@ function addGpioOut(name, dio, initHigh) {
 }
 
 addGpioIn("CONFIG_GPIO_HALL", "DIO11", "None");           /* DRV5032FA push-pull */
-addGpioIn("CONFIG_GPIO_ACCEL_INT1", "DIO1", "Pull Up");
-addGpioIn("CONFIG_GPIO_ACCEL_INT2", "DIO2", "Pull Up");
-addGpioIn("CONFIG_GPIO_VBUS_DET", "DIO10", "None");
+/* LIS2DH12 INT1/INT2: push-pull, active high, idle low -> pull-down (no current at idle). */
+addGpioIn("CONFIG_GPIO_ACCEL_INT1", "DIO1", "Pull Down", "Rising Edge");
+addGpioIn("CONFIG_GPIO_ACCEL_INT2", "DIO2", "Pull Down");
+addGpioIn("CONFIG_GPIO_VBUS_DET", "DIO10", "None", "Both Edges");   /* external divider R10/R11, no pull */
 addGpioIn("CONFIG_GPIO_MODEM_STATUS", "DIO9", "None");    /* active-low Q10 open-collector (R37 100k PU) */
 addGpioOut("CONFIG_GPIO_MODEM_EN", "DIO15", false);       /* Q11/Q12 high-side VBAT_MODEM load switch */
+addGpioOut("CONFIG_GPIO_MODEM_DISCH", "DIO7", false);     /* Q13/R27 VBAT_MODEM active discharge (pulsed after Q11 opens) */
 addGpioOut("CONFIG_GPIO_MODEM_PWRKEY", "DIO18", false);
 addGpioOut("CONFIG_GPIO_MODEM_DTR", "DIO24", false);
 addGpioOut("CONFIG_GPIO_FLASH_CS", "DIO6", true);         /* P25Q16H CS# (R29 100k PU) */
@@ -58,7 +63,7 @@ uart.baudRates = [115200];
 uart.rxRingBufferSize = 256;
 uart.txRingBufferSize = 64;
 uart.uart.txPin.$assign = "DIO20";   /* CC_USB_TX -> CH340K RXD */
-uart.uart.rxPin.$assign = "DIO22";   /* CC_USB_RX <- CH340K TXD (R12 = 1k) */
+uart.uart.rxPin.$assign = "DIO22";   /* CC_USB_RX <- CH340K TXD (R12 = 100R) */
 /* Modem uses DIO12 (RX) / DIO13 (TX) via runtime pin remux in uart_mux.c */
 
 /* ======== SPI0 (P25Q16H 2 MB OTA staging flash; avoids ROM bootloader SPI pins) ======== */

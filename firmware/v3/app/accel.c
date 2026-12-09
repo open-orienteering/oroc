@@ -10,8 +10,9 @@
 #include <stdio.h>
 #include <string.h>
 
-/* LIS2DE12 registers (I2C, SA0=GND → 0x18) */
+/* LIS2DE12 registers (I2C, SA0=+3.3V → 0x19) */
 #define REG_WHO_AM_I   0x0F
+#define REG_CTRL_REG0  0x1E
 #define REG_CTRL_REG1  0x20
 #define REG_CTRL_REG2  0x21
 #define REG_CTRL_REG3  0x22
@@ -19,6 +20,7 @@
 #define REG_CTRL_REG5  0x24
 #define REG_CTRL_REG6  0x25
 #define REG_INT1_CFG   0x30
+#define REG_REFERENCE  0x26
 #define REG_INT1_SRC   0x31
 #define REG_INT1_THS   0x32
 #define REG_INT1_DURATION 0x33
@@ -84,6 +86,13 @@ void accel_init(void)
 		return;
 	}
 
+	/*
+	 * Disconnect the sensor's internal SA0 pull-up (SDO_PU_DISC = 1; bits
+	 * 6:0 must stay 0010000). No effect with SA0 strapped to +3.3V (v3);
+	 * it removes the pull-up current wherever SA0 is tied to GND.
+	 */
+	i2c_write_reg(REG_CTRL_REG0, 0x90);
+
 	/* LP 10 Hz, XYZ on. */
 	i2c_write_reg(REG_CTRL_REG1, 0x2F);
 	/*
@@ -109,11 +118,16 @@ void accel_init(void)
 	/* OR of X/Y/Z high events. */
 	i2c_write_reg(REG_INT1_CFG, 0x2A);
 
+	/* Latch HPF reference and clear any boot transient before arming INT1. */
+	uint8_t dummy = 0;
+	i2c_read_reg(REG_REFERENCE, &dummy);
+	i2c_read_reg(REG_INT1_SRC, &dummy);
+
 	GPIO_setCallback(CONFIG_GPIO_ACCEL_INT1, accel_irq);
 	GPIO_enableInt(CONFIG_GPIO_ACCEL_INT1);
 
 	s_ok = true;
-	printf("accel: LIS2DE12 ok thr=%umg\n", s_thr_mg);
+	printf("accel: LIS2DH12 ok thr=%umg\n", s_thr_mg);
 }
 
 bool accel_ok(void) { return s_ok; }
@@ -168,6 +182,17 @@ void accel_poll(void)
 	static uint32_t last_seen;
 	uint32_t n = s_int_count;
 	if (n == last_seen) {
+		/*
+		 * No new edge. INT1 is latched (LIR_INT1) and the MCU interrupt is
+		 * rising-edge only, so a line that is high here could never produce
+		 * another edge: latched before GPIO_enableInt() (which discards
+		 * pending edges, e.g. after an MCU-only reset), or a failed
+		 * INT1_SRC read below. Release the latch; not counted as an event.
+		 */
+		if (GPIO_read(CONFIG_GPIO_ACCEL_INT1) != 0) {
+			uint8_t src = 0;
+			i2c_read_reg(REG_INT1_SRC, &src);
+		}
 		return;
 	}
 	last_seen = n;
